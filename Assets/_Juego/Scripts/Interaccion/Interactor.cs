@@ -22,17 +22,19 @@ namespace JuegoDeMiedo
 
         void Update()
         {
-            current = FindTarget();
+            if (PauseMenu.IsPaused) return;
+            current = player.InputLocked ? null : FindTarget();
             var keyboard = Keyboard.current;
 
             string prompt = null;
             if (current != null) prompt = current.Prompt;
-            else if (player.IsLying) prompt = "Levantarse";
+            else if (player.IsLying && player.CanGetUp && !player.InputLocked) prompt = "Levantarse";
 
-            if (promptText != null) promptText.text = prompt != null ? "E: " + prompt : "";
+            if (promptText != null) promptText.text = !string.IsNullOrEmpty(prompt) ? "E: " + prompt : "";
             if (crosshair != null)
             {
                 bool usable = current != null;
+                crosshair.enabled = !player.InputLocked;
                 crosshair.rectTransform.sizeDelta = Vector2.one * (usable ? 9f : 4f);
                 crosshair.color = new Color(1f, 1f, 1f, usable ? 0.9f : 0.45f);
             }
@@ -41,16 +43,23 @@ namespace JuegoDeMiedo
             if (!keyboard.eKey.wasPressedThisFrame) return;
 
             if (current != null) current.Interact(player);
-            else if (player.IsLying) player.GetUp();
+            else if (player.IsLying && player.CanGetUp) player.GetUp();
         }
 
         Interactable FindTarget()
         {
             Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
-            if (!Physics.Raycast(ray, out RaycastHit hit, maxDistance, ~0, QueryTriggerInteraction.Collide)) return null;
-            var target = hit.collider.GetComponentInParent<Interactable>();
-            if (target == null || !target.CanInteract(player)) return null;
-            return target;
+            var hits = Physics.RaycastAll(ray, maxDistance, ~0, QueryTriggerInteraction.Collide);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            foreach (var hit in hits)
+            {
+                if (hit.collider.transform.IsChildOf(player.transform)) continue;
+                var target = hit.collider.GetComponentInParent<Interactable>();
+                if (target != null && target.enabled && target.CanInteract(player)) return target;
+                // Un trigger sin nada usable no tapa lo que está atrás; una pared sí.
+                if (!hit.collider.isTrigger) return null;
+            }
+            return null;
         }
     }
 }

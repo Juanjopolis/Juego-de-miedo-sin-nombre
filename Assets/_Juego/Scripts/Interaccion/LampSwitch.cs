@@ -1,10 +1,11 @@
+using System.Collections;
 using UnityEngine;
 
 namespace JuegoDeMiedo
 {
     /// <summary>
     /// La lamparita de la mesa de luz: luz cálida muy débil, con un titileo suave.
-    /// Más adelante (2:30) se va a quemar.
+    /// A las 2:30 se quema y no se reemplaza.
     /// </summary>
     public class LampSwitch : Interactable
     {
@@ -13,6 +14,12 @@ namespace JuegoDeMiedo
         public Renderer bulbRenderer;
         public bool isOn;
 
+        [Header("Estado")]
+        public bool burned;
+        [Tooltip("Si es false, Luis no la quiere tocar todavía (con un motivo).")]
+        public bool usable = true;
+        public string notUsableThought = "Si prendo la luz no me duermo más.";
+
         [Header("Titileo")]
         public float flickerAmount = 0.06f;
         public float flickerSpeed = 7f;
@@ -20,28 +27,57 @@ namespace JuegoDeMiedo
         float baseIntensity;
         static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
         Color emissionOn;
+        bool flickeringOut;
 
         void Awake()
         {
             baseIntensity = lampLight.intensity;
-            if (bulbRenderer != null)
-            {
-                emissionOn = bulbRenderer.sharedMaterial.GetColor(EmissionColor);
-            }
+            if (bulbRenderer != null) emissionOn = bulbRenderer.sharedMaterial.GetColor(EmissionColor);
             Apply();
         }
 
-        public override string Prompt => isOn ? "Apagar lamparita" : "Prender lamparita";
+        public override string Prompt => burned ? "Lamparita (quemada)" : isOn ? "Apagar lamparita" : "Prender lamparita";
 
         public override void Interact(PlayerController player)
         {
-            isOn = !isOn;
+            GameAudio.PlayAt(SynthSounds.Get("click"), transform.position, SoundCategory.Efectos, 0.5f);
+            if (burned) { Subtitles.Think("Se quemó. No hay otro foco en toda la casa."); return; }
+            if (!usable && !isOn) { Subtitles.Think(notUsableThought); return; }
+            SetOn(!isOn);
+        }
+
+        public void SetOn(bool on)
+        {
+            isOn = on && !burned;
             Apply();
+        }
+
+        public void SetBurnedInstant()
+        {
+            burned = true;
+            isOn = false;
+            Apply();
+        }
+
+        /// <summary>Titila unos segundos y se quema.</summary>
+        public IEnumerator BurnOut()
+        {
+            flickeringOut = true;
+            float[] pattern = { 0.12f, 0.08f, 0.3f, 0.05f, 0.6f, 0.04f, 0.1f, 0.04f, 0.25f };
+            for (int i = 0; i < pattern.Length; i++)
+            {
+                lampLight.enabled = i % 2 == 1;
+                SetEmission(i % 2 == 1);
+                yield return new WaitForSeconds(pattern[i]);
+            }
+            GameAudio.PlayAt(SynthSounds.Get("foco_quemado"), transform.position, SoundCategory.Efectos, 0.9f);
+            flickeringOut = false;
+            SetBurnedInstant();
         }
 
         void Update()
         {
-            if (!isOn) return;
+            if (!isOn || flickeringOut) return;
             float noise = Mathf.PerlinNoise(Time.time * flickerSpeed, 0.37f) - 0.5f;
             lampLight.intensity = baseIntensity * (1f + noise * 2f * flickerAmount);
         }
@@ -49,14 +85,16 @@ namespace JuegoDeMiedo
         void Apply()
         {
             lampLight.enabled = isOn;
-            if (bulbRenderer != null)
-            {
-                // Usamos un MaterialPropertyBlock para no modificar el material guardado.
-                var block = new MaterialPropertyBlock();
-                bulbRenderer.GetPropertyBlock(block);
-                block.SetColor(EmissionColor, isOn ? emissionOn : Color.black);
-                bulbRenderer.SetPropertyBlock(block);
-            }
+            SetEmission(isOn);
+        }
+
+        void SetEmission(bool on)
+        {
+            if (bulbRenderer == null) return;
+            var block = new MaterialPropertyBlock();
+            bulbRenderer.GetPropertyBlock(block);
+            block.SetColor(EmissionColor, on ? emissionOn : Color.black);
+            bulbRenderer.SetPropertyBlock(block);
         }
     }
 }
