@@ -54,3 +54,7 @@ Desktop.ini
 
 # Capturas de prueba
 /Capturas/
+
+# Ejecutables armados
+/Build/
+/[Bb]uilds/

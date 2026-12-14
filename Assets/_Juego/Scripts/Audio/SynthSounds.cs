@@ -52,10 +52,10 @@ namespace JuegoDeMiedo
                 case "click": return Click();
                 case "foco_quemado": return BulbPop();
                 case "video": return VideoChip();
-                case "voz_grave": return Murmur(110f, 2.6f, 11);
-                case "voz_mujer": return Murmur(210f, 2.4f, 23);
+                case "voz_grave": return Murmur(110f, 9f, 11);
+                case "voz_mujer": return Murmur(210f, 9f, 23);
                 case "voz_abu": return Murmur(120f, 9.0f, 31);
-                case "balbuceo": return Murmur(190f, 3.0f, 41, whisper: true);
+                case "balbuceo": return Murmur(190f, 9f, 41, whisper: true);
                 case "perro": return Dog();
                 case "moto": return Moto();
                 case "heladera": return FridgeHum();

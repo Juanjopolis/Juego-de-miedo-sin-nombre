@@ -1,0 +1,1325 @@
+using System;
+using System.Collections;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+
+namespace JuegoDeMiedo
+{
+    /// <summary>
+    /// El director de la noche: lleva la historia en orden fijo, de la cena de las 22:30
+    /// hasta el screamer y los tres finales. Guarda solo al empezar cada momento clave.
+    /// F12 abre un menú de prueba para saltar a cualquier momento.
+    /// </summary>
+    public class NightDirector : MonoBehaviour
+    {
+        public CasaRefs refs;
+
+        public PlayerController P => refs.player;
+        PhoneController Phone => refs.phone;
+        GameState S => GameState.Current;
+
+        Coroutine flow;
+        Checkpoint current;
+        int phaseToken;           // cambia en cada salto, para cortar esperas viejas
+        bool requireRituals;      // sólo en la fase de los rituales
+        bool requireDoorClosed;
+        bool requireLampOn;
+        bool requireSawMom;
+        bool sawMom;
+        bool abuChoice;
+        bool abuChoiceMade;
+        bool knockedMom;
+        bool canDecideHallway;
+        DevMenu devMenu;
+        float baseWalk;
+
+        // =====================================================================
+        // Arranque
+        // =====================================================================
+
+        void Start()
+        {
+            if (GameState.Current == null)
+            {
+                // Se abrió la escena Casa directo desde el editor: partida de prueba sin slot
+                GameState.Current = GameState.NewGame();
+                GameState.CurrentSlot = -1;
+            }
+            PauseMenu.LockCursor(true);
+
+            baseWalk = P.walkSpeed;
+            P.CanLieDownCheck = LieDownCheck;
+            refs.mirrorSpot.Changed += RitualsChanged;
+            refs.chairSpot.Changed += RitualsChanged;
+            refs.curtain.Changed += RitualsChanged;
+            Phone.AbuAudioChoice += play => { abuChoice = play; abuChoiceMade = true; };
+
+            devMenu = gameObject.AddComponent<DevMenu>();
+            devMenu.director = this;
+
+            var start = GameState.PendingLoad ? S.Checkpoint : Checkpoint.Cena;
+            GameState.PendingLoad = false;
+            Jump(start);
+        }
+
+        void Update()
+        {
+            if (S != null && !PauseMenu.IsPaused) S.playSeconds += Time.unscaledDeltaTime;
+        }
+
+        public void Jump(Checkpoint c)
+        {
+            phaseToken++;
+            StopAllCoroutines();
+            Subtitles.Clear();
+            flow = StartCoroutine(Run(c));
+        }
+
+        IEnumerator Run(Checkpoint c)
+        {
+            ScreenFader.Instance.SetAlpha(1f);
+            Setup(c);
+            SaveSystem.SaveCheckpoint(c);
+            int token = phaseToken;
+
+            for (var cp = c; cp <= Checkpoint.CalmaFalsa; cp++)
+            {
+                if (cp != c)
+                {
+                    Setup(cp, fromPrevious: true);
+                    SaveSystem.SaveCheckpoint(cp);
+                }
+                current = cp;
+                yield return Card(cp);
+                yield return Phase(cp);
+                if (token != phaseToken) yield break;
+                if (endingStarted) yield break;
+            }
+        }
+
+        bool endingStarted;
+
+        IEnumerator Card(Checkpoint c)
+        {
+            var fader = ScreenFader.Instance;
+            if (fader.Alpha < 0.99f) yield return fader.FadeTo(1f, 1.2f);
+            string label = GameState.CheckpointLabel(c);
+            int dot = label.IndexOf('·');
+            string time = dot > 0 ? label.Substring(0, dot).Trim() : label;
+            string caption = dot > 0 ? label.Substring(dot + 1).Trim() : "";
+            yield return fader.TimeCard(time, caption, 2.2f);
+        }
+
+        IEnumerator Phase(Checkpoint c) => c switch
+        {
+            Checkpoint.Cena => Cena(),
+            Checkpoint.Rituales => Rituales(),
+            Checkpoint.NoPuedoDormir => NoPuedoDormir(),
+            Checkpoint.Silueta => Silueta(),
+            Checkpoint.Paquete => Paquete(),
+            Checkpoint.PorUnaCabeza => PorUnaCabeza(),
+            Checkpoint.AguaYCampera => AguaYCampera(),
+            Checkpoint.Tormenta => Tormenta(),
+            Checkpoint.Gotera => Gotera(),
+            Checkpoint.MamaDesaparece => MamaDesaparece(),
+            Checkpoint.Pasillo => Pasillo(),
+            _ => CalmaFalsa(),
+        };
+
+        // =====================================================================
+        // Estado de la casa en cada momento (para cargar partida o saltar)
+        // =====================================================================
+
+        static readonly float[] Blur = { 0f, 0f, 0.25f, 0.5f, 0.25f, 0.3f, 0.35f, 0.4f, 0.45f, 0.5f, 0.6f, 0.35f };
+        static readonly int[] Hours = { 22, 23, 0, 0, 1, 1, 2, 3, 3, 4, 4, 5 };
+        static readonly int[] Minutes = { 30, 0, 0, 30, 0, 45, 15, 0, 45, 30, 45, 15 };
+
+        void Setup(Checkpoint c, bool fromPrevious = false)
+        {
+            int i = (int)c;
+            refs.clock.JumpTo(Hours[i], Minutes[i]);
+            refs.sleep.SetBlurInstant(Blur[i]);
+            requireRituals = requireDoorClosed = requireLampOn = requireSawMom = false;
+            canDecideHallway = false;
+            P.CanGetUp = true;
+            P.InputLocked = false;
+            P.MovementLocked = false;
+            PauseMenu.Blocked = false;
+            P.walkSpeed = baseWalk;
+
+            if (fromPrevious) return; // la escena ya está como la dejó la fase anterior
+
+            // Personajes
+            refs.mariana.Show(c == Checkpoint.Cena);
+            refs.gordito.Show(false);
+            refs.guardia.Show(false);
+            refs.figura.Show(false);
+            refs.mujer.SetActive(false);
+            refs.hallSilhouette.SetActive(false);
+            refs.windowHangingFigure.SetActive(false);
+            refs.catSilhouette.SetActive(false);
+
+            // Objetos
+            refs.package.SetActive(c == Checkpoint.PorUnaCabeza && S.vioPaquete);
+            refs.glassShards.SetActive(c >= Checkpoint.AguaYCampera);
+            refs.jacketReal.SetActive(true);
+            refs.jacketMan.SetActive(false);
+            refs.leakDrip.SetActive(c >= Checkpoint.Gotera);
+            refs.leakSpot.gameObject.SetActive(c >= Checkpoint.Gotera);
+            refs.peePuddle.SetActive(c >= Checkpoint.Gotera);
+            refs.socksOnFloor.SetActive(c >= Checkpoint.Gotera && S.seSacoMedias);
+            refs.phoneOnNightstand.transform.parent.gameObject.SetActive(false);
+            refs.momPhoneHook.transform.parent.gameObject.SetActive(false);
+            refs.plateHook.transform.parent.gameObject.SetActive(c == Checkpoint.Cena);
+            refs.clothes.gameObject.SetActive(true);
+            refs.morningSun.enabled = false;
+            ClearHooks();
+
+            // Rituales
+            refs.carry.ForceClear();
+            bool ritualsDone = c >= Checkpoint.NoPuedoDormir;
+            bool towelOn = ritualsDone && (c <= Checkpoint.Gotera || S.espejoTapado);
+            bool clothesOn = ritualsDone && (c <= Checkpoint.Gotera || S.sillaConCosas);
+            PlaceItem(refs.towel, refs.mirrorSpot, towelOn, refs.towelFloorPoint, c == Checkpoint.Cena || c == Checkpoint.Rituales);
+            PlaceItem(refs.clothes, refs.chairSpot, clothesOn, refs.clothesFloorPoint, false);
+            refs.curtain.SetClosed(ritualsDone);
+            if (c >= Checkpoint.MamaDesaparece && S.bowlBajoGotera)
+            {
+                refs.bowl.gameObject.SetActive(true);
+                refs.leakSpot.Put(refs.bowl);
+            }
+            else
+            {
+                if (refs.bowl.PlacedAt != null) { refs.bowl.PlacedAt.Placed = null; refs.bowl.PlacedAt = null; }
+                refs.bowl.transform.SetParent(null, true);
+                refs.bowl.gameObject.SetActive(false);
+            }
+
+            // Luces y clima
+            refs.lamp.burned = false;
+            refs.lamp.usable = c >= Checkpoint.Silueta;
+            refs.lamp.SetOn(c >= Checkpoint.Silueta && c <= Checkpoint.AguaYCampera);
+            if (c >= Checkpoint.Tormenta) refs.lamp.SetBurnedInstant();
+            LightSwitch.SetHousePower(c < Checkpoint.Tormenta);
+            refs.diningSwitch.SetOn(c == Checkpoint.Cena);
+            refs.kitchenSwitch.SetOn(c == Checkpoint.Cena);
+            refs.livingSwitch.SetOn(c == Checkpoint.Cena);
+            refs.hallSwitch.SetOn(c <= Checkpoint.Rituales);
+            refs.luisRoomSwitch.SetOn(c == Checkpoint.Rituales);
+            refs.luisRoomSwitch.usable = c <= Checkpoint.Rituales;
+            refs.kitchenSwitch.usable = true;
+            SetTv(false);
+            refs.weather.SetStorm(c >= Checkpoint.Tormenta, true);
+            if (c == Checkpoint.CalmaFalsa) refs.weather.Calm(1f);
+            refs.momCurtain.flapping = false;
+            refs.momCurtain.SetClosed(true);
+
+            // Puertas
+            refs.luisDoor.SetAngleInstant(c <= Checkpoint.Rituales ? -85f : c == Checkpoint.NoPuedoDormir ? -38f : 0f);
+            refs.momDoor.SetAngleInstant(0f);
+            refs.momDoor.locked = false;
+            refs.momBathDoor.SetAngleInstant(0f);
+            refs.bathDoor.SetAngleInstant(0f);
+            refs.frontDoor.SetAngleInstant(0f);
+
+            // Celular
+            Phone.ForceLower();
+            Phone.HasPhone = c < Checkpoint.NoPuedoDormir || c > Checkpoint.NoPuedoDormir;
+            Phone.Wifi = c < Checkpoint.Tormenta;
+            Phone.SetBattery(64f - i * 4.5f);
+            Phone.ClearChats();
+            Phone.AddMessage(true, "Tiago", "che mañana jugamos?", false);
+            Phone.AddMessage(true, "Luis", "dale", false);
+            Phone.AddMessage(false, "Abu", "Lu, cómo andás? Mañana te llamo", false);
+            if (c > Checkpoint.NoPuedoDormir)
+            {
+                Phone.AddMessage(true, "Tiago", "dale, me voy a dormir", false);
+                Phone.AddMessage(false, "Abu", "[Audio 0:41]", false);
+            }
+
+            // Luis
+            if (c == Checkpoint.Cena) P.Teleport(refs.dinnerSeat.position, refs.dinnerSeat.eulerAngles.y);
+            else if (c == Checkpoint.Rituales) P.Teleport(new Vector3(2.9f, 3.02f, 3.3f), 200f);
+            else
+            {
+                if (P.IsLying) P.GetUp();
+                P.Teleport(refs.bed.standPoint.position, 0f);
+                P.LieDown(refs.bed, true);
+            }
+            foreach (var z in FindObjectsByType<ZoneTrigger>(FindObjectsInactive.Exclude)) z.Recheck(P.transform.position);
+        }
+
+        void PlaceItem(CarryItem item, CarrySpot spot, bool onSpot, Transform floor, bool startPose)
+        {
+            if (item.PlacedAt != null) { item.PlacedAt.Placed = null; item.PlacedAt = null; }
+            spot.Placed = null;
+            if (onSpot) { spot.Put(item); return; }
+            item.PlaceAt(floor);
+            if (startPose && item == refs.towel)
+            {
+                // Al principio la toalla está sobre los pies de la cama
+                item.transform.position = refs.bed.transform.position + new Vector3(0f, 0.66f, 1.25f);
+                item.transform.rotation = Quaternion.Euler(0, 0, 90);
+            }
+        }
+
+        void ClearHooks()
+        {
+            foreach (var h in FindObjectsByType<InteractableHook>(FindObjectsInactive.Include)) h.Clear();
+        }
+
+        void RitualsChanged()
+        {
+            if (S == null) return;
+            S.espejoTapado = refs.mirrorSpot.IsFilled;
+            S.sillaConCosas = refs.chairSpot.IsFilled;
+            S.cortinaCerrada = refs.curtain.isClosed;
+        }
+
+        string LieDownCheck()
+        {
+            if (requireRituals)
+            {
+                var missing = new System.Collections.Generic.List<string>();
+                if (!refs.mirrorSpot.IsFilled) missing.Add("tapar el espejo con la toalla");
+                if (!refs.curtain.isClosed) missing.Add("cerrar la cortina");
+                if (!refs.chairSpot.IsFilled) missing.Add("poner la ropa en la silla");
+                if (missing.Count > 0) return "Antes de acostarme tengo que " + string.Join(", ", missing) + ".";
+                if (refs.luisRoomSwitch.isOn) return "Primero apago la luz.";
+            }
+            if (requireDoorClosed && !refs.luisDoor.IsFullyClosed) return "Primero cierro la puerta.";
+            if (requireLampOn && !refs.lamp.isOn) return "Prendo la lamparita. Aunque sea un poquito de luz.";
+            if (requireSawMom && !sawMom) return "Me fijo si mamá se despertó con los golpes.";
+            if (!refs.curtain.isClosed) return "Cierro la cortina.";
+            return null;
+        }
+
+        // =====================================================================
+        // Helpers de la historia
+        // =====================================================================
+
+        static IEnumerator Wait(float s) { yield return new WaitForSeconds(s); }
+
+        IEnumerator Until(Func<bool> cond)
+        {
+            while (!cond()) yield return null;
+        }
+
+        /// <summary>Espera hasta que pase algo, recordándole al jugador qué hacer si se queda trabado.</summary>
+        IEnumerator UntilHint(Func<bool> cond, string hint, float firstDelay = 35f, float every = 55f)
+        {
+            float t = 0f, next = firstDelay;
+            while (!cond())
+            {
+                t += Time.deltaTime;
+                if (t >= next && !string.IsNullOrEmpty(hint))
+                {
+                    Subtitles.Think(hint);
+                    next += every;
+                }
+                yield return null;
+            }
+        }
+
+        IEnumerator Think(string line) { yield return Wait(Subtitles.Think(line) + 0.2f); }
+        IEnumerator LuisSays(string line) { yield return Wait(Subtitles.Say("Luis", line) + 0.2f); }
+        IEnumerator Say(Npc npc, string line) { yield return Wait(npc.Say(line) + 0.25f); }
+
+        static void Hint(string line) => Subtitles.Think("<color=#9a9a9a>[" + line + "]</color>", 5f);
+
+        void Sfx(string clip, Vector3 pos, float vol = 1f, float minDist = 2f) =>
+            GameAudio.PlayAt(SynthSounds.Get(clip), pos, SoundCategory.Efectos, vol, minDist);
+
+        void Scare(string clip, float vol = 1f) => GameAudio.Play2D(SynthSounds.Get(clip), SoundCategory.Sustos, vol);
+
+        bool InRoom => refs.luisRoomZone.PlayerInside;
+
+        IEnumerator WaitLyingDown(string hint)
+        {
+            yield return UntilHint(() => P.IsLying, hint, 40f, 60f);
+        }
+
+        IEnumerator FadeOutToNext()
+        {
+            P.InputLocked = true;
+            yield return refs.sleep.CloseEyes(1.2f);
+            yield return ScreenFader.Instance.FadeTo(1f, 1.2f);
+            yield return refs.sleep.OpenEyes(0.01f);
+            P.InputLocked = false;
+        }
+
+        IEnumerator Calm(float seconds)
+        {
+            // Momento de calma: sólo sonidos de la casa
+            float t = 0f;
+            while (t < seconds)
+            {
+                float step = UnityEngine.Random.Range(9f, 16f);
+                yield return Wait(step);
+                t += step;
+                if (UnityEngine.Random.value < 0.4f) Sfx("crujido", P.transform.position + UnityEngine.Random.onUnitSphere * 4f, 0.25f);
+            }
+        }
+
+        void SetTv(bool on)
+        {
+            refs.tvLight.enabled = on;
+            var block = new MaterialPropertyBlock();
+            refs.tvScreen.GetPropertyBlock(block);
+            block.SetColor("_EmissionColor", on ? new Color(0.4f, 0.55f, 0.9f) * 1.4f : Color.black);
+            block.SetColor("_BaseColor", on ? new Color(0.3f, 0.4f, 0.6f) : new Color(0.03f, 0.03f, 0.03f));
+            refs.tvScreen.SetPropertyBlock(block);
+            if (on) refs.tvScreen.sharedMaterial.EnableKeyword("_EMISSION");
+        }
+
+        // =====================================================================
+        // 22:30 · La cena
+        // =====================================================================
+
+        IEnumerator Cena()
+        {
+            var m = refs.mariana;
+            m.Place(refs.momDinnerSeat.position, refs.momDinnerSeat.eulerAngles.y);
+            refs.plateHook.Set("Llevar el plato a la cocina", _ => plateTaken = true);
+            plateTaken = false;
+            Hint("Mouse: mirar · WASD: caminar · E: usar · Tab: celular · Esc: pausa");
+            yield return Wait(1.5f);
+            yield return Say(m, "¿Te gustó, Lu? Mañana hago milanesas, que hay que aprovechar.");
+            yield return LuisSays("Estuvo rico, ma.");
+            yield return Say(m, "Hoy llamó tu papá... bueno. Lo de siempre. Dice que el sábado no puede.");
+            yield return LuisSays("Ah. Obvio.");
+            yield return Say(m, "No le des bola. Llevá el plato, dale.");
+            yield return UntilHint(() => plateTaken, "Llevo el plato a la cocina.", 15f, 40f);
+            refs.plateHook.transform.parent.gameObject.SetActive(false);
+            refs.plateHook.Clear();
+            Sfx("vaso", refs.sinkHook.transform.position, 0.12f);
+            yield return Think("Lo dejo en la bacha.");
+            yield return UntilHint(() => refs.kitchenZone.PlayerInside, "La cocina está para allá, al oeste del comedor.", 20f, 40f);
+            yield return LuisSays("¿Lavo, ma?");
+            m.Face(P.transform.position);
+            yield return Say(m, "No, tranqui Lu, dejá. Andá a acostarte.");
+            yield return StartCoroutine(m.WalkTo(P.transform.position + (refs.momDinnerSeat.position - P.transform.position).normalized * 1.3f));
+            m.Face(P.transform.position);
+            yield return LuisSays("Ma... me da un poco de cagazo dormir. Estoy medio perseguido.");
+            yield return Say(m, "Tranquilo. Vos cerrá los ojos y listo.");
+            yield return Say(m, "Cualquier cosa me despertás, o te venís a acostar conmigo.");
+            yield return LuisSays("Ya sé, ya sé. Tengo catorce, ma.");
+            yield return Say(m, "Ya sé que tenés catorce. Buenas noches, Lu.");
+            StartCoroutine(WalkAndHide(m, refs.livingStairsPoint.position));
+            yield return UntilHint(() => InRoom, "Me voy a mi pieza. Arriba, por la escalera del living.", 25f, 45f);
+        }
+
+        bool plateTaken;
+
+        IEnumerator WalkAndHide(Npc npc, Vector3 target)
+        {
+            yield return npc.WalkTo(target);
+            npc.Show(false);
+        }
+
+        // =====================================================================
+        // 23:00 · Los rituales
+        // =====================================================================
+
+        IEnumerator Rituales()
+        {
+            requireRituals = true;
+            yield return Think("Bueno. Los rituales.");
+            yield return Think("Tapar el espejo con la toalla. Cerrar la cortina. Algo arriba de la silla.");
+            bool saidChair = false;
+            float t = 0f;
+            while (!P.IsLying)
+            {
+                t += Time.deltaTime;
+                if (!saidChair && refs.chairSpot.IsFilled)
+                {
+                    saidChair = true;
+                    Subtitles.Say("Luis", "Si dejás una silla vacía, estás invitando a que alguien se siente.");
+                }
+                if (t > 50f)
+                {
+                    t = 0f;
+                    string r = LieDownCheck();
+                    Subtitles.Think(r ?? "Ya está. Me acuesto.");
+                }
+                yield return null;
+            }
+            requireRituals = false;
+            RitualsChanged();
+            // Deja el celular cargando en la mesa de luz
+            Phone.HasPhone = false;
+            Phone.NoPhoneThought = "Lo dejé cargando en la mesa de luz.";
+            refs.phoneOnNightstand.transform.parent.gameObject.SetActive(true);
+            refs.luisDoor.SetAngleInstant(-38f);
+            yield return Think("La puerta queda un poquito abierta. Por las dudas.");
+            yield return Wait(2f);
+            yield return FadeOutToNext();
+        }
+
+        // =====================================================================
+        // 00:00 · No puedo dormir
+        // =====================================================================
+
+        IEnumerator NoPuedoDormir()
+        {
+            P.CanGetUp = false;
+            refs.phoneOnNightstand.transform.parent.gameObject.SetActive(true);
+            Phone.HasPhone = false;
+            yield return Wait(4f);
+            Sfx("perro", new Vector3(-20, 1, 15), 0.4f, 6f);
+            yield return Calm(20f);
+            Sfx("moto", new Vector3(20, 1, 30), 0.5f, 8f);
+            yield return Wait(6f);
+            yield return Think("No puedo dormir.");
+            yield return Think("Bueno. Un ratito de celu.");
+            refs.phoneOnNightstand.transform.parent.gameObject.SetActive(false);
+            Phone.HasPhone = true;
+            Hint("Tab: sacar el celular · con el celular: 1 Tiago, 2 Abu, 3 videos");
+            yield return UntilHint(() => Phone.IsRaised, "Saco el celu (Tab).", 20f, 40f);
+
+            // Chat con Tiago que se va apagando
+            yield return Wait(3f);
+            Phone.AddMessage(true, "Tiago", "estas despierto?");
+            yield return Wait(7f);
+            Phone.AddMessage(true, "Luis", "si, no me puedo dormir");
+            yield return Wait(6f);
+            Phone.AddMessage(true, "Tiago", "jaja yo tampoco");
+            yield return Wait(9f);
+            Phone.AddMessage(true, "Tiago", "bueno");
+            yield return Wait(8f);
+            Phone.AddMessage(true, "Tiago", "dale, me voy a dormir");
+            yield return Wait(4f);
+            Phone.AddMessage(true, "Luis", "dale");
+            yield return Wait(4f);
+            yield return Think("Y quedé solo. Como siempre.");
+
+            // El audio de Abu
+            Phone.AddMessage(false, "Abu", "[Audio 0:41]", false);
+            abuChoiceMade = false;
+            Phone.AbuChoicePending = true;
+            yield return Think("El chat del abu... todavía está el audio.");
+            yield return UntilHint(() => abuChoiceMade, "En el chat de Abu (2) puedo escuchar el audio (1) o no (2).", 25f, 45f);
+            S.decidioAudioAbu = true;
+            if (abuChoice)
+            {
+                S.escuchoAudioAbu = true;
+                yield return PlayAbuAudio();
+                yield return Wait(2f);
+                yield return Think("...");
+            }
+            else
+            {
+                yield return Think("No. Hoy no.");
+            }
+            yield return Wait(3f);
+
+            // El vaso
+            Sfx("vaso", refs.glassBreakPoint.position, 1f, 5f);
+            P.AddShake(0.25f);
+            yield return Wait(1.2f);
+            yield return Think("¿Qué fue eso?");
+            yield return Think("Algo se rompió abajo.");
+            yield return Think("Ni en pedo bajo.");
+            yield return Wait(3f);
+
+            // La figura en la puerta, mientras mira la pantalla
+            yield return UntilHint(() => Phone.IsRaised && Phone.RaisedSeconds > 0f, "Miro videos un rato, para no pensar (Tab, 3).", 15f, 30f);
+            Phone.ResetCounters();
+            yield return Until(() => Phone.IsRaised && Phone.RaisedSeconds > 6f);
+            yield return FigureRun();
+            yield return Wait(0.6f);
+            Scare("latido", 0.8f);
+            yield return LuisSays("¿Qué carajo acabo de ver?");
+            yield return Think("Estoy flasheando.");
+            P.CanGetUp = true;
+            requireDoorClosed = true;
+            requireLampOn = true;
+            refs.lamp.usable = true;
+            yield return Think("Cierro la puerta. Y prendo la lamparita.");
+            yield return WaitLyingDown("Cierro la puerta y prendo la lamparita de la mesa de luz.");
+            requireDoorClosed = requireLampOn = false;
+            yield return Wait(3f);
+            yield return FadeOutToNext();
+        }
+
+        IEnumerator PlayAbuAudio()
+        {
+            string[] lines =
+            {
+                "Hola, Lu. Mirá, yo sé que por ahí no tenés la mejor relación con tu papá...",
+                "pero el cariño de tus abuelos nunca lo vas a perder.",
+                "Tu papá no es el puente entre nosotros, el cariño es inmenso.",
+                "Ya estoy grande y me gustaría verte.",
+                "Ah, te mandé por Mercado Libre mi campera de cuero, esa que siempre te gustó.",
+                "Ojalá nos veamos pronto, que no hay nada que quiera más que abrazarte,",
+                "comernos un buen asado y escucharte tocar la guitarra.",
+            };
+            var voice = GameAudio.PlayAt(SynthSounds.Get("voz_abu"), Phone.phone.position, SoundCategory.Voces, 0.45f, 0.5f);
+            foreach (var l in lines)
+            {
+                float d = Subtitles.Say("Abu", l);
+                yield return Wait(d);
+                if (voice == null || !voice.isPlaying)
+                    voice = GameAudio.PlayAt(SynthSounds.Get("voz_abu"), Phone.phone.position, SoundCategory.Voces, 0.45f, 0.5f);
+            }
+            if (voice != null) voice.Stop();
+        }
+
+        IEnumerator FigureRun()
+        {
+            var f = refs.figura;
+            f.Show(true);
+            f.Place(refs.doorwayRunPathA.position, 270f);
+            for (int k = 0; k < 4; k++) Sfx("paso_madera", refs.doorwayRunPathA.position + Vector3.left * k * 1.2f, 0.5f);
+            yield return f.WalkTo(refs.doorwayRunPathB.position, 6.5f);
+            f.Show(false);
+        }
+
+        // =====================================================================
+        // 00:30 · La ventana (la silueta en el techo)
+        // =====================================================================
+
+        IEnumerator Silueta()
+        {
+            refs.sleep.targetBlur = 0.55f;
+            yield return Calm(12f);
+            Sfx("golpes_ventana", refs.luisWindow.transform.position, 0.35f);
+            yield return Wait(1.5f);
+            yield return Think("¿Qué es eso? ¿La ventana?");
+            refs.windowHangingFigure.SetActive(true);
+            var fig = refs.windowHangingFigure.transform.position + Vector3.up * 0.6f;
+            yield return UntilHint(() => P.IsInView(fig) && Vector3.Angle(P.playerCamera.transform.forward, fig - P.playerCamera.transform.position) < 25f,
+                "El ruido venía de la ventana. Por el costado de la cortina...", 15f, 35f);
+            Scare("latido", 0.9f);
+            P.AddShake(0.1f);
+            yield return Think("Hay alguien... colgado del techo. Mirándome.");
+            Hint("Mantené Espacio para refregarte los ojos");
+            bool rubbed = false;
+            void OnRub() => rubbed = true;
+            refs.sleep.RubbedEyes += OnRub;
+            yield return UntilHint(() => rubbed, "Me refriego los ojos (mantener Espacio).", 12f, 25f);
+            refs.sleep.RubbedEyes -= OnRub;
+            refs.windowHangingFigure.SetActive(false);
+            refs.sleep.targetBlur = 0.3f;
+            yield return Wait(1f);
+            yield return Think("Es la rama. Es la rama del árbol, boludo.");
+            yield return Think("Qué cagazo.");
+            yield return Calm(25f);
+            yield return FadeOutToNext();
+        }
+
+        // =====================================================================
+        // 01:00 · El paquete (idea de Tiago)
+        // =====================================================================
+
+        IEnumerator Paquete()
+        {
+            yield return Wait(4f);
+            bool answered = false;
+            refs.frontDoorHook.Set("Abrir la puerta", _ => answered = true);
+            refs.frontDoor.locked = true;
+            refs.frontDoor.lockedThought = "Tengo que ver quién es.";
+            StartCoroutine(KnockUntil(() => answered));
+            yield return Wait(2f);
+            P.AddShake(0.2f);
+            yield return Think("¡¿Qué es eso?! ¿Quién golpea así a esta hora?");
+            yield return Think("Es la puerta de entrada.");
+            yield return UntilHint(() => answered, "Bajo a la puerta de entrada.", 30f, 45f);
+            refs.frontDoorHook.Clear();
+            refs.frontDoor.SetOpen(true);
+            var g = refs.guardia;
+            g.Show(true);
+            g.Place(refs.guardPoint.position, 180f);
+            yield return Wait(0.8f);
+            yield return Say(g, "Buenas noches. Disculpe la hora. Seguridad del barrio.");
+            yield return Say(g, "Llegó esto para ustedes. Mercado Libre.");
+            yield return LuisSays("¿A esta hora? ¿Y tenía que golpear así?");
+            yield return Say(g, "Se lo dejo acá. Buenas noches.");
+            refs.package.SetActive(true);
+            S.vioPaquete = true;
+            refs.frontDoor.SetOpen(false);
+            yield return Wait(0.8f);
+            g.Show(false);
+            refs.frontDoor.locked = true;
+            refs.frontDoor.lockedThought = "Es de noche. No voy a salir.";
+            yield return Think("¿Y mamá no se despertó con eso?");
+            // Mamá durmiendo, con la puerta entreabierta
+            refs.mariana.Show(true);
+            refs.mariana.PlaceLying(refs.momBedPoint.position, refs.momBedPoint.eulerAngles.y);
+            refs.momDoor.SetAngleInstant(-30f);
+            sawMom = false;
+            requireSawMom = true;
+            StartCoroutine(WatchMom());
+            yield return WaitLyingDown("Me fijo si mamá está bien, y me vuelvo a la cama.");
+            requireSawMom = false;
+            refs.mariana.Show(false);
+            refs.momDoor.SetAngleInstant(0f);
+            yield return Calm(15f);
+            yield return FadeOutToNext();
+        }
+
+        IEnumerator KnockUntil(Func<bool> stop)
+        {
+            while (!stop())
+            {
+                Sfx("golpes_puerta", refs.frontDoor.transform.position + Vector3.up * 1.2f, 1f, 6f);
+                P.AddShake(0.05f);
+                yield return Wait(UnityEngine.Random.Range(3.5f, 6f));
+            }
+        }
+
+        IEnumerator WatchMom()
+        {
+            var momPos = refs.momBedPoint.position;
+            yield return Until(() => (refs.momDoorZone.PlayerInside || refs.momRoomZone.PlayerInside)
+                                     && P.IsLookingAt(momPos, 30f, 6f, refs.mariana.transform));
+            sawMom = true;
+            yield return Think("Ni se movió. Duerme como una piedra.");
+        }
+
+        // =====================================================================
+        // 01:45 · Por una cabeza (la tele)
+        // =====================================================================
+
+        IEnumerator PorUnaCabeza()
+        {
+            yield return Calm(10f);
+            // La tele explota a todo volumen
+            var music = GameAudio.Loop(refs.tvSpeaker.gameObject, SynthSounds.Get("musica_tele"), SoundCategory.Musica, 1.6f, 0.8f, 9f);
+            SetTv(true);
+            var cat = refs.gordito;
+            cat.Show(true);
+            cat.Place(refs.catOnSofaPoint.position, refs.catOnSofaPoint.eulerAngles.y);
+            P.AddShake(0.3f);
+            yield return Wait(1f);
+            yield return LuisSays("¡¿Qué carajo?!");
+            yield return Think("¡La tele! ¡Va a despertar a todo el barrio!");
+            bool off = false;
+            refs.tvHook.Set("Apagar la tele", _ => off = true);
+            yield return UntilHint(() => off, "Bajo a apagar la tele del living.", 25f, 40f);
+            refs.tvHook.Clear();
+            GameAudio.StopLoop(refs.tvSpeaker.gameObject);
+            Sfx("tele_off", refs.tvSpeaker.position, 0.6f);
+            SetTv(false);
+            yield return Wait(0.8f);
+            yield return Think("Gordito... te acostaste arriba del control.");
+            Sfx("maullido", cat.transform.position, 0.5f);
+            yield return Wait(1f);
+
+            // Mamá aparece
+            var m = refs.mariana;
+            m.Show(true);
+            m.Place(refs.livingStairsPoint.position, 180f);
+            m.Face(P.transform.position);
+            Sfx("paso_madera", refs.livingStairsPoint.position, 0.4f);
+            yield return Say(m, "¿Qué estás haciendo?");
+            yield return P.TurnToward(m.transform.position + Vector3.up * 1.5f, 0.6f);
+            yield return LuisSays("Nada, Gordito se acostó arriba del control y se prendió la tele.");
+            yield return LuisSays("¿En serio te despertaste con la música y no con el guardia?");
+            yield return Say(m, "¿Qué guardia?");
+            yield return LuisSays("Trajo un paquete de Mercado Libre, lo dejé ahí, mirá...");
+            refs.package.SetActive(false);
+            yield return P.TurnToward(refs.package.transform.position, 0.8f);
+            yield return Wait(1.2f);
+            yield return Think("No hay nada.");
+            yield return LuisSays("Bueno... lo habré soñado.");
+            yield return Say(m, "Andá a dormir, Lu. Es tardísimo.");
+            StartCoroutine(WalkAndHide(m, refs.livingStairsPoint.position + new Vector3(0, 0, -0.6f)));
+            StartCoroutine(WalkAndHide(cat, refs.kitchenZone.transform.position));
+            yield return WaitLyingDown("Me vuelvo a la cama.");
+            yield return Calm(12f);
+            yield return FadeOutToNext();
+        }
+
+        // =====================================================================
+        // 02:15 · Agua y campera (+ 02:30 se quema el foco, 02:45 primer indicio)
+        // =====================================================================
+
+        IEnumerator AguaYCampera()
+        {
+            refs.lamp.SetOn(true);
+            yield return Wait(4f);
+            yield return Think("Tengo la boca seca. Voy a buscar agua.");
+            bool water = false;
+            refs.sinkHook.Set("Servir un vaso de agua", _ => water = true);
+            refs.kitchenSwitch.usable = false;
+            refs.kitchenSwitch.notUsableThought = "Si prendo la luz de la cocina se despierta mamá.";
+            refs.jacketReal.SetActive(false);
+            refs.jacketMan.SetActive(true);
+            yield return UntilHint(() => refs.kitchenZone.PlayerInside, "Bajo a la cocina a buscar agua.", 30f, 45f);
+            yield return Think("¿Y esto? El vaso... Gordito, otra vez.");
+
+            // El hombre sonriendo al fondo
+            var corner = refs.jacketPoint.position + Vector3.up * 1.6f;
+            bool spotted = false;
+            float t = 0f;
+            while (true)
+            {
+                t += Time.deltaTime;
+                float dist = Vector3.Distance(P.playerCamera.transform.position, corner);
+                bool looking = P.IsLookingAt(corner, 25f, 8f, refs.jacketMan.transform);
+                if (looking && !spotted && dist > 2.4f)
+                {
+                    spotted = true;
+                    Scare("latido", 0.8f);
+                    Subtitles.Think("¿Hay... alguien ahí? En el rincón...");
+                }
+                if (looking && dist <= 2.4f) break;
+                if (water && !spotted && t > 30f) break; // si nunca lo miró, seguimos igual
+                yield return null;
+            }
+            if (spotted || refs.jacketMan.activeSelf)
+            {
+                refs.jacketMan.SetActive(false);
+                refs.jacketReal.SetActive(true);
+                if (spotted)
+                {
+                    yield return Think("Es la campera del abuelo.");
+                    yield return Think("La puta madre... es la campera colgada.");
+                }
+            }
+            refs.kitchenSwitch.usable = true;
+            yield return UntilHint(() => water, "Me sirvo un vaso de agua en la canilla.", 20f, 40f);
+            refs.sinkHook.Clear();
+            Sfx("agua", refs.sinkHook.transform.position, 0.6f);
+            yield return Wait(2.5f);
+            yield return Think("Listo. A la cama.");
+            yield return WaitLyingDown("Vuelvo a la cama.");
+
+            // 02:30 · Se quema el foco
+            refs.clock.JumpTo(2, 30);
+            yield return Wait(8f);
+            yield return refs.lamp.BurnOut();
+            P.AddShake(0.08f);
+            yield return Think("No... no, no, no.");
+            yield return Think("Se quemó. La puta madre.");
+            yield return Calm(15f);
+
+            // 02:45 · Primer indicio
+            refs.clock.JumpTo(2, 45);
+            yield return Think("Tengo ganas de irme a acostar con mi mamá y que todo esto se termine.");
+            yield return Wait(2f);
+            yield return Think("Pero es poco serio tener 14 y seguir durmiendo con mi mamá.");
+            yield return Think("Tengo que aprender a dormir solo. Todo tiene explicación.");
+            yield return Calm(15f);
+            yield return FadeOutToNext();
+        }
+
+        // =====================================================================
+        // 03:00 · Tormenta (Gordito en la ventana, el pis)
+        // =====================================================================
+
+        IEnumerator Tormenta()
+        {
+            refs.weather.SetStorm(true);
+            LightSwitch.SetHousePower(false);
+            Phone.Wifi = false;
+            yield return Wait(3f);
+            yield return refs.weather.Strike(true, 1.2f);
+            yield return Wait(2f);
+            yield return Think("Se cortó la luz. Y el wifi.");
+            yield return Think("¿Y Gordito? Gordito odia las tormentas.");
+            yield return Think("¿Gordito?");
+            yield return Calm(15f);
+
+            // Golpes en la ventana
+            bool stop = false;
+            StartCoroutine(WindowKnocks(() => stop));
+            yield return Wait(1f);
+            Scare("latido", 0.7f);
+            yield return Think("Alguien está golpeando la ventana. Como si quisiera abrirla.");
+            var glass = refs.luisWindow.transform.position;
+            yield return UntilHint(() => !refs.curtain.isClosed && P.IsLookingAt(glass, 25f, 4f, refs.luisWindow.transform),
+                "Abro la cortina y miro la ventana.", 25f, 40f);
+            stop = true;
+            refs.catSilhouette.SetActive(true);
+            yield return Wait(0.6f);
+            yield return refs.weather.Strike(false, 0.8f);
+            Scare("violonchelo", 0.7f);
+            P.AddShake(0.25f);
+            yield return Wait(0.8f);
+            yield return LuisSays("¡La puta madre!");
+            yield return refs.weather.Strike(false, 2f);
+            yield return Think("Es... es Gordito. Está empapado.");
+            bool opened = false;
+            refs.luisWindow.Set("Abrir la ventana", _ => opened = true);
+            yield return UntilHint(() => opened, "Le abro la ventana a Gordito.", 15f, 30f);
+            refs.luisWindow.Clear();
+            S.abrioVentanaGordito = true;
+            refs.catSilhouette.SetActive(false);
+            Sfx("maullido", glass, 0.6f);
+            var cat = refs.gordito;
+            cat.Show(true);
+            cat.Place(new Vector3(0.6f, 3.0f, 2.4f), 90f);
+            yield return Think("Vení, vení. Pobrecito.");
+            yield return cat.WalkTo(new Vector3(0.75f, 3.0f, 2.45f), 0.6f);
+            refs.peePuddle.SetActive(true);
+            yield return Wait(1f);
+            yield return cat.WalkTo(new Vector3(2.8f, 3.0f, 4.6f), 1.6f);
+            cat.Show(false);
+
+            // El pis
+            float walked = 0f;
+            Vector3 last = P.transform.position;
+            yield return Until(() =>
+            {
+                walked += Vector3.Distance(last, P.transform.position);
+                last = P.transform.position;
+                return refs.peeZone.PlayerInside || walked > 1.5f || P.IsLying;
+            });
+            Sfx("pis", P.transform.position, 0.6f);
+            yield return Think("¿Qué...? Está mojado.");
+            yield return Think("Qué asco. Gordito se hizo pis.");
+            yield return Think("Bueno, mañana lo limpio.");
+            S.seSacoMedias = true;
+            refs.socksOnFloor.SetActive(true);
+            yield return Think("Me saco las medias. Puaj.");
+            yield return WaitLyingDown("Cierro la cortina y me acuesto.");
+            yield return Calm(15f);
+            yield return FadeOutToNext();
+        }
+
+        IEnumerator WindowKnocks(Func<bool> stop)
+        {
+            while (!stop())
+            {
+                Sfx("golpes_ventana", refs.luisWindow.transform.position, 0.8f);
+                yield return Wait(UnityEngine.Random.Range(2.5f, 4.5f));
+            }
+        }
+
+        // =====================================================================
+        // 03:45 · La gotera (el bowl, mamá atrás, rituales rotos)
+        // =====================================================================
+
+        IEnumerator Gotera()
+        {
+            refs.leakDrip.SetActive(true);
+            refs.leakSpot.gameObject.SetActive(true);
+            yield return Wait(5f);
+            yield return Think("¿Y eso? ...Gotea.");
+            yield return Think("La puta madre, se va a mojar todo.");
+            yield return Think("Necesito algo para que caiga el agua. Un bowl de la cocina.");
+            yield return Think("La cocina. A oscuras. Genial.");
+
+            bool grabbed = false;
+            refs.bowlShelfHook.Set("Agarrar un bowl", _ => grabbed = true);
+            yield return UntilHint(() => grabbed, "Bajo a la cocina a buscar un bowl de metal (en el estante).", 40f, 50f);
+            refs.bowlShelfHook.Clear();
+
+            // Se cae otro bowl con un estruendo
+            Scare("bowl", 1f);
+            P.AddShake(0.2f);
+            var bowl = refs.bowl;
+            bowl.gameObject.SetActive(true);
+            bowl.transform.SetParent(null, true);
+            bowl.transform.position = refs.bowlShelfHook.transform.position + Vector3.down * 0.3f;
+            StartCoroutine(Roll(bowl.transform, refs.bowlFallPoint.position));
+            yield return Think("¡La puta madre! Voy a despertar a mamá.");
+
+            // Rituales rotos mientras está abajo (no se avisa)
+            BreakRituals();
+
+            yield return UntilHint(() => refs.carry.Held == bowl, "Levanto el bowl que se cayó.", 15f, 30f);
+            yield return Wait(1.2f);
+
+            // Mamá pegadísima atrás
+            var m = refs.mariana;
+            var cam = P.playerCamera.transform;
+            Vector3 back = -new Vector3(cam.forward.x, 0, cam.forward.z).normalized;
+            Vector3 spot = P.transform.position + back * 0.55f;
+            m.Show(true);
+            m.Place(spot, 0f);
+            m.Face(P.transform.position);
+            P.InputLocked = true;
+            Scare("violonchelo", 1.2f);
+            yield return P.TurnToward(m.transform.position + Vector3.up * 1.55f, 0.35f);
+            P.InputLocked = true;
+            P.AddShake(0.35f);
+            yield return Wait(0.8f);
+            yield return Say(m, "¿Qué hacés despierto todavía?");
+            yield return LuisSays("¡Mamá! Me... me re asustaste. Hay una gotera en mi pieza.");
+            m.voiceClip = "balbuceo";
+            yield return Say(m, "Se fue pero sigue con nosotros.");
+            yield return LuisSays("¿Cómo? ¿Quién se fue?");
+            yield return Say(m, "Se fue pero sigue con nosotros.");
+            yield return LuisSays("Mamá, ¿qué estás diciendo?");
+            m.voiceClip = "voz_mujer";
+            yield return Say(m, "Ya fue. Acostate y cerrá los ojos así podés intentar dormir.");
+            P.InputLocked = false;
+            StartCoroutine(WalkAndHide(m, refs.livingStairsPoint.position));
+
+            yield return UntilHint(() => refs.leakSpot.IsFilled, "Pongo el bowl abajo de la gotera, en mi pieza.", 40f, 50f);
+            S.bowlBajoGotera = true;
+            var drip = refs.leakDrip.GetComponentInChildren<CategorizedSource>();
+            if (drip != null) drip.FadeTo(0.35f, 1f);
+            yield return Think("Listo. Por lo menos no se moja todo.");
+            yield return WaitLyingDown("Ya está. A la cama.");
+            RitualsChanged();
+            yield return Calm(20f);
+            yield return FadeOutToNext();
+        }
+
+        void BreakRituals()
+        {
+            if (refs.mirrorSpot.IsFilled)
+            {
+                var towel = refs.mirrorSpot.Placed;
+                towel.PlacedAt = null;
+                refs.mirrorSpot.Placed = null;
+                towel.PlaceAt(refs.towelFloorPoint);
+            }
+            if (refs.chairSpot.IsFilled)
+            {
+                var clothes = refs.chairSpot.Placed;
+                clothes.PlacedAt = null;
+                refs.chairSpot.Placed = null;
+                clothes.PlaceAt(refs.clothesFloorPoint);
+            }
+            RitualsChanged();
+        }
+
+        IEnumerator Roll(Transform t, Vector3 to)
+        {
+            Vector3 from = t.position;
+            to.y = 0.05f;
+            for (float k = 0; k < 1f; k += Time.deltaTime / 1.4f)
+            {
+                float e = 1f - (1f - k) * (1f - k);
+                t.position = Vector3.Lerp(from, to, e) + Vector3.up * Mathf.Abs(Mathf.Sin(k * 9f)) * 0.15f * (1 - k);
+                t.rotation = Quaternion.Euler(0, k * 500f, Mathf.Sin(k * 20f) * 15f * (1 - k));
+                yield return null;
+            }
+            t.position = to;
+            t.rotation = Quaternion.identity;
+        }
+
+        // =====================================================================
+        // 04:30 · Mamá desaparece
+        // =====================================================================
+
+        IEnumerator MamaDesaparece()
+        {
+            yield return Wait(4f);
+            yield return Think("Se fue pero sigue con nosotros.");
+            yield return Think("¿Qué quiso decir? No me lo puedo sacar de la cabeza.");
+            yield return Think("Voy a ver a mamá.");
+            refs.momDoor.SetAngleInstant(-30f);
+            refs.momCurtain.SetClosed(false);
+            refs.momCurtain.flapping = true;
+            yield return UntilHint(() => refs.momRoomZone.PlayerInside, "Voy a la pieza de mamá, al fondo del pasillo.", 30f, 45f);
+            yield return Wait(0.6f);
+            Scare("latido", 0.9f);
+            yield return LuisSays("¿Mamá?");
+            yield return Wait(1.2f);
+            refs.weather.StartCoroutine(refs.weather.Strike(true, 1f));
+            yield return LuisSays("¡¿Mamá?!");
+            yield return Think("La cama vacía. La ventana abierta...");
+            yield return Wait(2.5f);
+
+            var m = refs.mariana;
+            refs.momBathDoor.SetOpen(true);
+            m.Show(true);
+            m.Place(refs.momBathPoint.position, 0f);
+            m.Face(P.transform.position);
+            yield return Wait(0.5f);
+            yield return Say(m, "¿Qué te pasa, Lu?");
+            yield return P.TurnToward(m.transform.position + Vector3.up * 1.5f, 0.7f);
+            yield return LuisSays("No sé... tengo miedo.");
+            yield return Say(m, "Mirá, Lu, tranquilo. Tratá de respirar.");
+            yield return Say(m, "Andá a tu cama e intentá dormir.");
+            yield return Say(m, "Si te sigue dando mucho miedo, venís para mi pieza y vemos qué hacemos.");
+            refs.momCurtain.flapping = false;
+            refs.momCurtain.SetClosed(true);
+            yield return WaitLyingDown("Vuelvo a mi pieza.");
+            m.Show(false);
+            refs.momDoor.SetAngleInstant(0f);
+            refs.momBathDoor.SetAngleInstant(0f);
+            yield return Calm(15f);
+            yield return FadeOutToNext();
+        }
+
+        // =====================================================================
+        // 04:45 · El pasillo (se decide el final bueno)
+        // =====================================================================
+
+        IEnumerator Pasillo()
+        {
+            yield return Wait(5f);
+            yield return Think("No aguanto más.");
+            yield return Think("Me voy con mamá.");
+            refs.momDoor.SetAngleInstant(0f);
+            refs.momDoor.locked = true;
+            refs.momDoor.lockedThought = "Mejor toco.";
+            knockedMom = false;
+            refs.momDoorKnock.Set("Tocar la puerta de mamá", _ => knockedMom = true, () => canDecideHallway);
+
+            yield return UntilHint(() => refs.hallZone.PlayerInside, "Salgo al pasillo, hacia la pieza de mamá.", 30f, 45f);
+            refs.sleep.targetBlur = 0.75f;
+            Sfx("bostezo", P.transform.position + Vector3.up * 1.5f, 0.6f);
+            P.walkSpeed = baseWalk * 0.6f;
+
+            // La silueta al fondo
+            var sil = refs.hallSilhouette;
+            sil.SetActive(true);
+            yield return Until(() => P.IsInView(sil.transform.position + Vector3.up) || P.transform.position.x > 7f);
+            yield return Wait(1.2f);
+            sil.SetActive(false);
+            StartCoroutine(refs.sleep.Blink(0.15f, 0.2f));
+
+            // El chistido antes de llegar
+            yield return Until(() => P.transform.position.x > 6.8f || !refs.hallZone.PlayerInside);
+            if (refs.hallZone.PlayerInside)
+            {
+                GameAudio.PlayAt(SynthSounds.Get("chistido"), P.transform.position + new Vector3(-2f, 1.5f, 0.6f), SoundCategory.Sustos, 1f, 2f);
+                P.AddShake(0.15f);
+                yield return Wait(1.2f);
+                yield return Think("La puta madre...");
+                yield return Think("¿Qué hago? ¿Me voy con mi mamá o me vuelvo a mi pieza y cierro?");
+            }
+            canDecideHallway = true;
+            requireDoorClosed = true;
+            yield return Until(() => knockedMom || P.IsLying);
+            P.walkSpeed = baseWalk;
+            requireDoorClosed = false;
+            refs.momDoorKnock.Clear();
+            refs.momDoor.locked = false;
+            if (knockedMom)
+            {
+                endingStarted = true;
+                S.eligioMama = true;
+                SaveSystem.Save(GameState.CurrentSlot, S);
+                yield return GoodEnding();
+                yield break;
+            }
+            refs.sleep.targetBlur = 0.4f;
+            yield return Think("Ya está. La puerta cerrada. Tengo que poder solo.");
+            yield return Calm(10f);
+            yield return FadeOutToNext();
+        }
+
+        // =====================================================================
+        // 05:15 · Calma falsa y screamer
+        // =====================================================================
+
+        IEnumerator CalmaFalsa()
+        {
+            refs.weather.Calm(25f);
+            refs.sleep.targetBlur = 0.35f;
+            yield return Wait(6f);
+            yield return Think("Ya casi no llueve.");
+            yield return Calm(45f);
+            yield return Think("Ya debe estar por amanecer.");
+            yield return Calm(25f);
+
+            // Screamer, sin aviso
+            bool fixedRituals = refs.mirrorSpot.IsFilled && refs.chairSpot.IsFilled;
+            S.espejoTapado = refs.mirrorSpot.IsFilled;
+            S.sillaConCosas = refs.chairSpot.IsFilled;
+            endingStarted = true;
+            PauseMenu.Blocked = true;
+            P.InputLocked = true;
+            yield return Screamer();
+            ScreenFader.Instance.SetAlpha(1f);
+            Subtitles.Clear();
+            yield return Wait(2.5f);
+            if (fixedRituals) yield return AlternativeEnding();
+            else yield return BadEnding();
+        }
+
+        IEnumerator Screamer(float hold = 0.9f)
+        {
+            var w = refs.mujer.transform;
+            var cam = P.playerCamera.transform;
+            refs.mujer.SetActive(true);
+            Vector3 fwd = cam.forward;
+            w.position = cam.position + fwd * 0.75f - Vector3.up * 2.05f;
+            w.rotation = Quaternion.LookRotation(new Vector3(-fwd.x, 0, -fwd.z));
+            var flash = new GameObject("Luz_Screamer").AddComponent<Light>();
+            flash.type = LightType.Point;
+            flash.transform.position = cam.position + Vector3.up * 0.2f;
+            flash.intensity = 3f;
+            flash.range = 3f;
+            flash.color = new Color(0.9f, 0.95f, 1f);
+            Scare("screamer", 1.3f);
+            for (float t = 0; t < hold; t += Time.deltaTime)
+            {
+                P.AddShake(0.5f);
+                w.position += -w.forward * 0f + (cam.position - (w.position + Vector3.up * 2.05f)) * Time.deltaTime * 2f;
+                yield return null;
+            }
+            Destroy(flash.gameObject);
+            refs.mujer.SetActive(false);
+            ScreenFader.Instance.SetAlpha(1f);
+        }
+
+        // =====================================================================
+        // Finales
+        // =====================================================================
+
+        IEnumerator GoodEnding()
+        {
+            PauseMenu.Blocked = true;
+            P.InputLocked = true;
+            Sfx("golpes_puerta", refs.momDoor.transform.position + Vector3.up, 0.15f);
+            yield return Wait(1.5f);
+            refs.momDoor.SetOpen(true);
+            var m = refs.mariana;
+            m.Show(true);
+            m.Place(new Vector3(9.4f, 3f, 3.5f), 0f);
+            m.Face(P.transform.position);
+            yield return Wait(0.8f);
+            yield return Say(m, "¿Lu?");
+            yield return LuisSays("Ma... ¿me puedo quedar con vos?");
+            yield return Say(m, "Claro que sí, mi amor. Vení.");
+            refs.sleep.targetBlur = 0f;
+            refs.weather.Calm(6f);
+            yield return ScreenFader.Instance.FadeTo(1f, 3f);
+            yield return Wait(1.5f);
+            yield return Wait(Subtitles.Say("Mariana", "Ya está, Lu. Ya pasó. Dormí tranquilo.") + 0.5f);
+            yield return Wait(Subtitles.Think("Por fin.") + 1f);
+            yield return EndCards("Final: con mamá", "Luis se durmió. La noche terminó ahí, en paz.");
+        }
+
+        IEnumerator AlternativeEnding()
+        {
+            yield return Wait(Subtitles.Think("Uy, qué cagazo. Mansa pesadilla.") + 0.2f);
+            yield return Wait(Subtitles.Think("Bueno, igual ya se está por hacer de día, así que mejor sigo durmiendo antes de que me tenga que ir al colegio.") + 1f);
+            var fader = ScreenFader.Instance;
+            yield return fader.TimeCard("07:40", "A la mañana", 2.2f);
+            fader.SetAlpha(1f);
+
+            // La mañana: no hay paquete, la silla vacía, no hay pis, tiene las medias puestas
+            refs.weather.SetStorm(false, true);
+            refs.weather.Calm(0.1f);
+            LightSwitch.SetHousePower(true);
+            refs.morningSun.enabled = true;
+            refs.sleep.SetBlurInstant(0f);
+            refs.package.SetActive(false);
+            refs.peePuddle.SetActive(false);
+            refs.socksOnFloor.SetActive(false);
+            refs.glassShards.SetActive(false);
+            refs.clothes.gameObject.SetActive(false);
+            refs.chairSpot.Placed = null;
+            refs.curtain.SetClosed(false);
+            refs.gordito.Show(false);
+            foreach (var l in refs.fillLights) l.intensity *= 1.8f;
+            refs.clock.JumpTo(7, 40);
+            P.InputLocked = false;
+            PauseMenu.Blocked = false;
+            P.CanGetUp = true;
+            yield return fader.FadeTo(0f, 2f);
+            yield return Wait(1.5f);
+            yield return Think("Ya es de día.");
+            yield return Think("¿La silla...? ¿Y la ropa?");
+            yield return Think("Tengo puestas las medias. ¿No me las había sacado?");
+            yield return Think("Y el pis de Gordito... no hay nada.");
+
+            var m = refs.mariana;
+            m.Show(true);
+            m.Place(new Vector3(2.6f, 0f, 2.4f), 0f);
+            yield return UntilHint(() => refs.kitchenZone.PlayerInside, "Bajo a la cocina. Mamá debe estar haciendo el desayuno.", 25f, 45f);
+            m.Face(P.transform.position);
+            yield return Say(m, "Buen día, Lu. ¿Pudiste dormir?");
+            yield return LuisSays("Más o menos. Ma, ¿viste a Gordito? Anoche se hizo pis en mi pieza.");
+            yield return Say(m, "¿Gordito?");
+            yield return LuisSays("Gordito. El gato.");
+            yield return Say(m, "¿Qué gato, Lu?");
+            yield return Wait(2f);
+            yield return Say(m, "Desayuná, que se te hace tarde. Me voy a cambiar.");
+            StartCoroutine(WalkAndHide(m, refs.livingStairsPoint.position));
+
+            // El celular de mamá
+            var phoneProp = refs.momPhoneHook.transform.parent.gameObject;
+            phoneProp.SetActive(true);
+            bool took = false;
+            refs.momPhoneHook.Set("Agarrar el celular de mamá", _ => took = true);
+            Sfx("notificacion", phoneProp.transform.position, 0.5f);
+            yield return Think("Mamá se olvidó el celular en la mesa del comedor.");
+            yield return UntilHint(() => took, "El celular de mamá está en la mesa del comedor.", 20f, 40f);
+            refs.momPhoneHook.Clear();
+            phoneProp.SetActive(false);
+            PauseMenu.Blocked = true;
+            P.InputLocked = true;
+            yield return fader.FadeTo(1f, 1.5f);
+            fader.SetCard("", "Más tarde. Mamá habla por teléfono con el papá de Luis.");
+            yield return Wait(3f);
+            fader.SetCard("", "");
+            string[] call =
+            {
+                "Hola. Sí, soy yo. ...No, escuchame un segundo.",
+                "Anoche otra vez. Estuvo toda la noche despierto.",
+                "Me habló de un guardia, de un paquete. De un gato. Nosotros nunca tuvimos gato.",
+                "Sí, la está tomando. Pero la doctora dice que hay que ajustar la dosis.",
+                "Desde lo de tu papá que está así... y vos no aparecés.",
+                "No te estoy pidiendo nada para mí. Es tu hijo.",
+                "...",
+                "Está bien. Chau.",
+            };
+            foreach (var line in call) yield return Say(m, line);
+            GameAudio.Play2D(SynthSounds.Get("balbuceo"), SoundCategory.Voces, 0.35f, 0.8f);
+            yield return Wait(Subtitles.Say("Mariana", "<i>(llora)</i>", 4f) + 1f);
+            yield return EndCards("Final alternativo", "");
+        }
+
+        IEnumerator BadEnding()
+        {
+            // Se despierta sin poder moverse, con la mujer todavía ahí
+            var fader = ScreenFader.Instance;
+            refs.sleep.SetBlurInstant(0.5f);
+            var w = refs.mujer.transform;
+            var head = refs.bed.headPoint;
+            Vector3 foot = refs.bed.transform.position + refs.bed.transform.forward * 1.6f;
+            refs.mujer.SetActive(true);
+            w.position = foot;
+            w.rotation = Quaternion.LookRotation(new Vector3(head.position.x - foot.x, 0, head.position.z - foot.z));
+            var breath = GameAudio.Play2D(SynthSounds.Get("respiracion"), SoundCategory.Efectos, 0.8f);
+            P.InputLocked = true;
+            yield return fader.FadeTo(0f, 1.5f);
+            Scare("latido", 1f);
+            yield return Wait(Subtitles.Think("No me puedo mover.") + 0.3f);
+            yield return Wait(Subtitles.Think("No me puedo mover. No me puedo mover.") + 0.3f);
+            Vector3 start = w.position;
+            Vector3 end = head.position + (foot - head.position).normalized * 0.75f;
+            end.y = start.y;
+            for (float t = 0; t < 7f; t += Time.deltaTime)
+            {
+                w.position = Vector3.Lerp(start, end, Mathf.SmoothStep(0, 1, t / 7f));
+                if (UnityEngine.Random.value < 0.01f) Scare("latido", 0.9f);
+                yield return null;
+            }
+            yield return Wait(1.2f);
+            Scare("screamer", 1.4f);
+            for (float t = 0; t < 0.8f; t += Time.deltaTime)
+            {
+                P.AddShake(0.6f);
+                w.position = Vector3.Lerp(w.position, head.position + (foot - head.position).normalized * 0.35f - Vector3.up * 1.9f, Time.deltaTime * 6f);
+                yield return null;
+            }
+            fader.SetAlpha(1f);
+            refs.mujer.SetActive(false);
+            if (breath != null) breath.Stop();
+            yield return Wait(3f);
+            yield return EndCards("Final: parálisis del sueño", "");
+        }
+
+        IEnumerator EndCards(string title, string sub)
+        {
+            PauseMenu.Blocked = true;
+            var fader = ScreenFader.Instance;
+            if (fader.Alpha < 0.99f) yield return fader.FadeTo(1f, 2f);
+            Subtitles.Clear();
+            fader.SetCard("Fin", title + (string.IsNullOrEmpty(sub) ? "" : "\n" + sub));
+            yield return Wait(5f);
+            fader.SetCredits(Credits.Text);
+            yield return Wait(9f);
+            fader.SetCard("", "");
+            PauseMenu.Blocked = false;
+            GameState.Current = null;
+            PauseMenu.LockCursor(false);
+            SceneManager.LoadScene("MenuPrincipal");
+        }
+
+    }
+}

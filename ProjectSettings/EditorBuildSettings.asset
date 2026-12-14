@@ -6,10 +6,13 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/_Juego/Escenas/MenuPrincipal.unity
+    guid: 7ba2658b2e7fe8d4bbf5411e942916c1
+  - enabled: 1
+    path: Assets/_Juego/Escenas/Casa.unity
+    guid: f653625ae6877544f98ab5121652cb8e
+  - enabled: 0
     path: Assets/_Juego/Escenas/Prototipo_Pieza.unity
     guid: f96c948b80d12764fa930f5ff66d7632
-  - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

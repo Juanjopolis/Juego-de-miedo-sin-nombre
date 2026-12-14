@@ -45,8 +45,22 @@ namespace JuegoDeMiedo
             black.color = new Color(0, 0, 0, Mathf.Clamp01(a));
         }
 
+        /// <summary>Texto largo en el centro (créditos del final).</summary>
+        public void SetCredits(string text)
+        {
+            title.text = "";
+            subtitle.supportRichText = true;
+            subtitle.rectTransform.sizeDelta = new Vector2(1400, 900);
+            subtitle.rectTransform.anchoredPosition = Vector2.zero;
+            subtitle.color = UIKit.TextColor;
+            subtitle.text = text;
+        }
+
         public void SetCard(string t, string s)
         {
+            subtitle.rectTransform.sizeDelta = new Vector2(1400, 200);
+            subtitle.rectTransform.anchoredPosition = new Vector2(0, -60);
+            subtitle.color = UIKit.DimText;
             title.text = t;
             subtitle.text = s;
         }
