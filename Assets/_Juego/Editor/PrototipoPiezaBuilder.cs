@@ -58,6 +58,7 @@ namespace JuegoDeMiedo.EditorTools
             BuildOutside(mats);
 
             var moon = BuildMoon();
+            BuildFillLight();
             BuildVolume();
             var ui = BuildUI();
             var player = BuildPlayer(ui, mats);
@@ -189,7 +190,7 @@ namespace JuegoDeMiedo.EditorTools
         {
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.025f, 0.028f, 0.045f); // casi negro, un toque azul
+            RenderSettings.ambientLight = new Color(0.09f, 0.095f, 0.13f); // oscuro, pero se distinguen los muebles
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
             RenderSettings.reflectionIntensity = 0.15f;
             RenderSettings.fog = true;
@@ -218,10 +219,24 @@ namespace JuegoDeMiedo.EditorTools
             var light = go.AddComponent<Light>();
             light.type = LightType.Directional;
             light.color = new Color(0.45f, 0.55f, 0.85f);
-            light.intensity = 1.1f;
+            light.intensity = 1.6f;
             light.shadows = LightShadows.Soft;
             light.shadowStrength = 1f;
             return light;
+        }
+
+        static void BuildFillLight()
+        {
+            // Luz de relleno muy suave (la luna que rebota en las paredes), para que con todo apagado
+            // igual se distingan las formas de los muebles. No hace sombras.
+            var go = new GameObject("Luz_Relleno_Noche");
+            go.transform.position = new Vector3(0.1f, 1.4f, 0.3f);
+            var light = go.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(0.55f, 0.62f, 0.85f);
+            light.intensity = 1.1f;
+            light.range = 7f;
+            light.shadows = LightShadows.None;
         }
 
         static void BuildVolume()
@@ -235,12 +250,12 @@ namespace JuegoDeMiedo.EditorTools
             tonemap.mode.Override(TonemappingMode.ACES);
 
             var color = profile.Add<ColorAdjustments>(true);
-            color.postExposure.Override(0.3f);
+            color.postExposure.Override(1.1f);
             color.contrast.Override(12f);
             color.saturation.Override(-25f);
 
             var vignette = profile.Add<Vignette>(true);
-            vignette.intensity.Override(0.38f);
+            vignette.intensity.Override(0.32f);
             vignette.smoothness.Override(0.45f);
 
             var grain = profile.Add<FilmGrain>(true);
@@ -393,7 +408,7 @@ namespace JuegoDeMiedo.EditorTools
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Point;
             light.color = new Color(1f, 0.66f, 0.38f);
-            light.intensity = 1.5f;
+            light.intensity = 2.2f;
             light.range = 4.5f;
             light.shadows = LightShadows.Soft;
             light.shadowNearPlane = 0.12f;
@@ -401,7 +416,7 @@ namespace JuegoDeMiedo.EditorTools
             var lamp = lampRoot.gameObject.AddComponent<LampSwitch>();
             lamp.lampLight = light;
             lamp.bulbRenderer = shade.GetComponent<Renderer>();
-            lamp.isOn = false;
+            lamp.isOn = true; // en el prototipo arranca prendida para ubicarse
 
             // El celular "de verdad" en la mesa de luz queda para el hito siguiente.
             return lamp;
@@ -449,7 +464,7 @@ namespace JuegoDeMiedo.EditorTools
 
             // Repisa con la foto del abuelo, pared sur arriba de la mesa de luz.
             var shelf = Group("Repisa", f);
-            shelf.localPosition = new Vector3(0.6f, 1.55f, -D / 2 + 0.12f);
+            shelf.localPosition = new Vector3(1.2f, 1.55f, -D / 2 + 0.12f);
             Box("Tabla", shelf, Vector3.zero, new Vector3(0.9f, 0.03f, 0.22f), m.Wood);
             var photo = Box("Foto_Abuelo", shelf, new Vector3(-0.15f, 0.11f, 0.02f), new Vector3(0.14f, 0.18f, 0.015f), m.DarkWood, false);
             photo.transform.localRotation = Quaternion.Euler(-10f, 0f, 0f);
