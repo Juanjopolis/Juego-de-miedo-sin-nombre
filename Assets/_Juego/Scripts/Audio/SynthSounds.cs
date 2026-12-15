@@ -46,6 +46,8 @@ namespace JuegoDeMiedo
                 case "pis": return Squish();
                 case "notificacion": return Ping();
                 case "latido": return Heartbeat();
+                case "tension": return Tension();
+                case "voz_hombre_extrana": return Murmur(85f, 2.6f, 57, whisper: true);
                 case "respiracion": return Breathing();
                 case "puerta_abrir": return DoorOpen();
                 case "puerta_cerrar": return DoorClose();
@@ -468,6 +470,27 @@ namespace JuegoDeMiedo
             AddTone(d, 0, 0.2f, 1318, 0.5f, 12f);
             AddTone(d, 0.12f, 0.35f, 1760, 0.5f, 10f);
             return MakeClip("notificacion", d, peak: 0.4f);
+        }
+
+        /// <summary>Colchón grave y desafinado que se repite sin cortes, para subir la tensión.</summary>
+        static AudioClip Tension()
+        {
+            const float len = 8f;
+            var d = Buf(len);
+            float[] f = { 55f, 58.27f, 82.41f, 87.31f, 116.54f };
+            for (int i = 0; i < d.Length; i++)
+            {
+                float t = i / (float)Rate, v = 0f;
+                for (int k = 0; k < f.Length; k++)
+                {
+                    // frecuencias redondeadas al largo del loop para que empalme
+                    float fr = Mathf.Round(f[k] * len) / len;
+                    float trem = 0.6f + 0.4f * Mathf.Sin(2 * Mathf.PI * t * (k + 1) / len);
+                    v += Mathf.Sin(2 * Mathf.PI * fr * t) * trem / (k + 1.5f);
+                }
+                d[i] = v;
+            }
+            return MakeClip("tension", d, peak: 0.8f);
         }
 
         static AudioClip Heartbeat()
