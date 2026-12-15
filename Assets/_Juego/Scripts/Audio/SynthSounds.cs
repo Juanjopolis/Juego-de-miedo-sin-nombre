@@ -47,6 +47,7 @@ namespace JuegoDeMiedo
                 case "notificacion": return Ping();
                 case "latido": return Heartbeat();
                 case "tension": return Tension();
+                case "reloj": return ClockTicks();
                 case "voz_hombre_extrana": return Murmur(85f, 2.6f, 57, whisper: true);
                 case "respiracion": return Breathing();
                 case "puerta_abrir": return DoorOpen();
@@ -538,6 +539,18 @@ namespace JuegoDeMiedo
             LowPass(d, 1200);
             AddTone(d, 0.02f, 0.1f, 1800, 0.15f, 60f); // pestillo
             return MakeClip("puerta_cerrar", d, peak: 0.7f);
+        }
+
+        /// <summary>Reloj de pared: tic... tac... (2 segundos que se repiten).</summary>
+        static AudioClip ClockTicks()
+        {
+            var r = new System.Random(77);
+            var d = Buf(2f);
+            AddNoiseBurst(d, r, 0f, 0.012f, 1f, 900f);
+            AddTone(d, 0f, 0.03f, 3100, 0.35f, 160f);
+            AddNoiseBurst(d, r, 1f, 0.012f, 0.8f, 900f);
+            AddTone(d, 1f, 0.03f, 2600, 0.3f, 160f);
+            return MakeClip("reloj", d, peak: 0.5f);
         }
 
         static AudioClip Click()

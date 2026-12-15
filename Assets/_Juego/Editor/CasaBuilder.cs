@@ -720,6 +720,13 @@ namespace JuegoDeMiedo.EditorTools
 
             // Luz de techo y llave
             var bulb = Box("Foco_Techo", g, new Vector3(1.8f, UP + CH - 0.06f, 2.0f), new Vector3(0.25f, 0.08f, 0.25f), m.Bulb, false);
+            // Reloj de pared arriba del escritorio: el tic tac se escucha en el silencio de la noche
+            var clock = Cyl("Reloj_Pared", g, new Vector3(3.52f, UP + 1.8f, 1.45f), 0.28f, 0.04f, m.White);
+            clock.transform.localRotation = Quaternion.Euler(0, 0, 90);
+            var cls = clock.AddComponent<LoopSound>();
+            cls.clipName = "reloj";
+            cls.volume = 0.12f;
+            cls.minDistance = 0.8f;
             var roomLight = PointLight("Luz_Techo_Luis", new Vector3(1.8f, UP + CH - 0.3f, 2.0f), new Color(1f, 0.92f, 0.8f), 2.4f, 7f, true, g);
             r.luisRoomSwitch = Switch("Llave_Luis", new Vector3(2.1f, UP + 1.3f, 4f - T / 2 - 0.02f), "tu pieza", new[] { roomLight }, new[] { bulb.GetComponent<Renderer>() });
 
