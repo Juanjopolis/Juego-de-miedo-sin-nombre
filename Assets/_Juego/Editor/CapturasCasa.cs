@@ -34,6 +34,23 @@ namespace JuegoDeMiedo.EditorTools
             At("casa_2_pieza_mama", new Vector3(9.4f, 4.55f, 3.6f), new Vector3(15, 230, 0));
             At("casa_3_escalera_arriba", new Vector3(5.2f, 4.55f, 4.8f), new Vector3(25, 70, 0));
             At("casa_4_pasillo", new Vector3(0.8f, 4.55f, 4.7f), new Vector3(5, 90, 0));
+            // La mano con el celular, vista desde los ojos de Luis
+            var phone = GameObject.Find("Celular")?.transform;
+            if (phone != null)
+            {
+                var pc = phone.parent.GetComponent<Camera>();
+                phone.gameObject.SetActive(true);
+                phone.localPosition = new Vector3(0.11f, -0.09f, 0.3f);
+                phone.localRotation = Quaternion.Euler(-8f, -6f, 0f);
+                pc.transform.parent.SetPositionAndRotation(new Vector3(1.6f, 3.0f, 2.2f), Quaternion.Euler(0, 200, 0));
+                pc.transform.localPosition = new Vector3(0, 1.55f, 0);
+                pc.transform.localRotation = Quaternion.Euler(10, 0, 0);
+                var glow = phone.Find("Brillo_Pantalla");
+                Shot(pc, dir, "casa_5_mano");
+                phone.localPosition = new Vector3(0.13f, -0.06f, 0.22f);
+                phone.localRotation = Quaternion.Euler(-25f, -15f, 0f);
+                Shot(pc, dir, "casa_6_mano_cerca");
+            }
             Object.DestroyImmediate(cam.gameObject);
             EditorSceneManager.OpenScene("Assets/_Juego/Escenas/Casa.unity", OpenSceneMode.Single);
         }

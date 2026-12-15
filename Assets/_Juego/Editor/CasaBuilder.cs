@@ -174,7 +174,7 @@ namespace JuegoDeMiedo.EditorTools
                 PhoneScreen = MakeUnlit("Celular_Pantalla", new Color(0.03f, 0.04f, 0.08f));
             }
 
-            static Material Make(string name, Color color, float smoothness, float metallic = 0f)
+            public static Material Make(string name, Color color, float smoothness, float metallic = 0f)
             {
                 string path = MatDir + "/" + name + ".mat";
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -1245,10 +1245,89 @@ namespace JuegoDeMiedo.EditorTools
             glow.range = 0.9f;
             glow.shadows = LightShadows.None;
 
+            BuildPhoneHand(phone, m);
+
             r.phone = playerGo.AddComponent<PhoneController>();
             r.phone.phone = phone;
             r.phone.flashlight = flash;
             r.phone.screenGlow = glow;
+        }
+    
+        // ------------------------------------------------------------------
+        // La mano derecha de Luis sosteniendo el celular (hecha con cápsulas)
+        // ------------------------------------------------------------------
+
+        /// <summary>Un "hueso" redondeado de a hasta b (en coordenadas del celular).</summary>
+        static void Bone(string name, Transform parent, Vector3 a, Vector3 b, float radius, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            go.name = name;
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            Vector3 d = b - a;
+            go.transform.localPosition = (a + b) * 0.5f;
+            go.transform.localRotation = Quaternion.FromToRotation(Vector3.up, d.normalized);
+            go.transform.localScale = new Vector3(radius * 2f, (d.magnitude + radius * 2f) * 0.5f, radius * 2f);
+            var rend = go.GetComponent<Renderer>();
+            rend.sharedMaterial = mat;
+            rend.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        static void Blob(string name, Transform parent, Vector3 center, Vector3 size, Vector3 euler, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = name;
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = center;
+            go.transform.localRotation = Quaternion.Euler(euler);
+            go.transform.localScale = size;
+            var rend = go.GetComponent<Renderer>();
+            rend.sharedMaterial = mat;
+            rend.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        static void BuildPhoneHand(Transform phone, Mats m)
+        {
+            // El celular mide 7,2 x 15 cm; la pantalla mira hacia la cámara (-Z).
+            // La mano derecha lo agarra desde abajo y atrás: dedos por detrás que asoman en el borde izquierdo,
+            // pulgar apoyado en el costado derecho de la pantalla.
+            var hand = new GameObject("Mano_Derecha").transform;
+            hand.SetParent(phone, false);
+            // Piel un poco más oscura y mate que la de los personajes: de cerca y con la luz de la pantalla se veía blanca
+            var skin = Mats.Make("Piel_Mano", new Color(0.52f, 0.36f, 0.27f), 0.22f);
+            var sleeve = Mats.Make("Pijama", new Color(0.16f, 0.18f, 0.26f), 0.05f);
+
+            // Palma: detrás de la parte de abajo del celular, un poco hacia la derecha
+            Blob("Palma", hand, new Vector3(0.022f, -0.052f, 0.026f), new Vector3(0.085f, 0.095f, 0.032f), new Vector3(0, -18f, -12f), skin);
+            Blob("Base_Pulgar", hand, new Vector3(0.045f, -0.07f, 0.008f), new Vector3(0.04f, 0.05f, 0.034f), new Vector3(0, 0, -25f), skin);
+
+            // Cuatro dedos: salen de la palma, pasan por atrás y se curvan sobre el borde izquierdo
+            float[] ys = { 0.012f, -0.012f, -0.036f, -0.058f };
+            float[] rs = { 0.0074f, 0.0078f, 0.0073f, 0.0062f };
+            string[] names = { "Indice", "Mayor", "Anular", "Menique" };
+            for (int i = 0; i < 4; i++)
+            {
+                float y = ys[i], r = rs[i];
+                var k0 = new Vector3(0.006f, y - 0.004f, 0.03f);     // nudillo
+                var k1 = new Vector3(-0.024f, y, 0.016f);            // primera falange, detrás del celular
+                var k2 = new Vector3(-0.042f, y + 0.002f, 0.003f);   // dobla en el borde
+                var k3 = new Vector3(-0.038f, y + 0.004f, -0.008f);  // punta, apenas sobre la pantalla
+                Bone(names[i] + "_1", hand, k0, k1, r, skin);
+                Bone(names[i] + "_2", hand, k1, k2, r * 0.95f, skin);
+                Bone(names[i] + "_3", hand, k2, k3, r * 0.82f, skin);
+            }
+
+            // Pulgar: sube por el costado derecho y apoya la punta en la pantalla
+            var t0 = new Vector3(0.05f, -0.078f, 0.004f);
+            var t1 = new Vector3(0.05f, -0.05f, -0.01f);
+            var t2 = new Vector3(0.036f, -0.03f, -0.014f);
+            Bone("Pulgar_1", hand, t0, t1, 0.0098f, skin);
+            Bone("Pulgar_2", hand, t1, t2, 0.0082f, skin);
+
+            // Muñeca y antebrazo con la manga del pijama, que se van hacia abajo y a la derecha fuera de cuadro
+            Bone("Muneca", hand, new Vector3(0.032f, -0.1f, 0.03f), new Vector3(0.07f, -0.2f, 0.06f), 0.024f, skin);
+            Bone("Manga", hand, new Vector3(0.06f, -0.175f, 0.055f), new Vector3(0.15f, -0.42f, 0.12f), 0.036f, sleeve);
         }
     }
 }
