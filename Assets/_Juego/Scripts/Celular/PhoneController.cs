@@ -179,6 +179,15 @@ namespace JuegoDeMiedo
             }
         }
 
+        /// <summary>Un mensaje viejo: no suena ni avisa, y lleva arriba de cuándo es (o null si es del mismo día que el anterior).</summary>
+        public void AddOld(bool fromTiagoChat, string from, string text, string when)
+        {
+            var list = fromTiagoChat ? tiago : abu;
+            if (!string.IsNullOrEmpty(when)) list.Add((OldDate, when));
+            list.Add((from, text));
+        }
+        const string OldDate = "#fecha";
+
         public void ClearChats()
         {
             tiago.Clear();
@@ -322,6 +331,7 @@ namespace JuegoDeMiedo
                     for (int i = start; i < list.Count; i++)
                     {
                         var (from, text) = list[i];
+                        if (from == OldDate) { sb.Append("<color=#8a8f98>— ").Append(text).Append(" —</color>\n\n"); continue; }
                         sb.Append(from == "Luis" ? "<color=#9fd0ff>Yo:</color> " : $"<color=#ffd79f>{from}:</color> ");
                         sb.Append(text).Append("\n\n");
                     }

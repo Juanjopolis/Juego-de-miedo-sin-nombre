@@ -22,11 +22,42 @@ namespace JuegoDeMiedo.EditorTools
             cam.nearClipPlane = 0.03f;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.05f, 0.065f, 0.11f);
+            var data = cam.gameObject.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+            data.renderPostProcessing = true;
+            foreach (var c in Object.FindObjectsByType<Curtain>(FindObjectsInactive.Include))
+            {
+                c.cloth.localPosition = c.isClosed ? c.closedLocalPos : c.openLocalPos;
+                c.cloth.localScale = c.isClosed ? c.closedLocalScale : c.openLocalScale;
+            }
             void At(string name, Vector3 pos, Vector3 euler)
             {
                 cam.transform.SetPositionAndRotation(pos, Quaternion.Euler(euler));
                 Shot(cam, dir, name);
             }
+            At("luis_1_desde_puerta", new Vector3(2.8f, 4.6f, 3.6f), new Vector3(14, 205, 0)); // la primera sale con texturas sin cargar
+            At("luis_1_desde_puerta", new Vector3(2.8f, 4.6f, 3.6f), new Vector3(14, 205, 0));
+            At("luis_2_escritorio", new Vector3(1.6f, 4.6f, 2.3f), new Vector3(16, 110, 0));
+            At("luis_3_puerta", new Vector3(1.5f, 4.6f, 0.9f), new Vector3(10, 10, 0));
+            At("luis_4_cama", new Vector3(2.2f, 4.3f, 1.6f), new Vector3(25, 235, 0));
+            At("luis_5_acostado", new Vector3(1.05f, 3.85f, 0.28f), new Vector3(4, 12, 0));
+            At("luis_6_espejo", new Vector3(2.0f, 4.55f, 2.8f), new Vector3(5, 80, 0));
+            At("luis_7_ventana", new Vector3(2.6f, 4.55f, 2.4f), new Vector3(12, 270, 0));
+            At("luis_a_monitor", new Vector3(2.45f, 4.3f, 1.45f), new Vector3(12, 90, 0));
+            At("luis_b_lampara", new Vector3(1.2f, 4.9f, 2.5f), new Vector3(-20, 130, 0));
+            foreach (var r in GameObject.Find("Modelo_modern_ceiling_lamp_01").GetComponentsInChildren<Renderer>())
+                for (int i = 0; i < r.sharedMaterials.Length; i++)
+                    Debug.Log("[Modelo] lampara " + r.name + " " + i + " " + r.sharedMaterials[i].name + " tris " + r.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(i) / 3 + " " + r.GetComponent<MeshFilter>().sharedMesh.GetSubMesh(i).bounds);
+            // Como se ve de noche: sólo la lamparita, o sólo la luna
+            var off = new System.Collections.Generic.List<Light>();
+            foreach (var l in Object.FindObjectsByType<Light>(FindObjectsInactive.Include))
+                if (l.enabled && l.name.StartsWith("Luz_") && l.type == LightType.Point && l.name != "Luz_Lamparita") { l.enabled = false; off.Add(l); }
+            At("luis_8_lamparita", new Vector3(2.8f, 4.6f, 3.6f), new Vector3(14, 205, 0));
+            At("luis_8_lamparita_acostado", new Vector3(1.05f, 3.85f, 0.28f), new Vector3(4, 12, 0));
+            var lamp = GameObject.Find("Luz_Lamparita").GetComponent<Light>();
+            lamp.enabled = false;
+            At("luis_9_oscuro", new Vector3(1.05f, 3.85f, 0.28f), new Vector3(4, 12, 0));
+            lamp.enabled = true;
+            foreach (var l in off) l.enabled = true;
             // Puerta de mamá abierta, desde el pasillo
             var momDoor = GameObject.Find("Puerta_Mama").transform;
             momDoor.localRotation = Quaternion.Euler(0, -95, 0);

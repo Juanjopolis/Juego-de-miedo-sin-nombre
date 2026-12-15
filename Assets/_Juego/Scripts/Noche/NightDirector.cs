@@ -237,11 +237,11 @@ namespace JuegoDeMiedo
             Phone.AddMessage(true, "Tiago", "che mañana metemos unos jueguitos?", false);
             Phone.AddMessage(true, "Luis", "dale, cuando estés avisame y me meto al ds", false);
             Phone.AddMessage(true, "Luis", "[Sticker: pulgar arriba]", false);
-            Phone.AddMessage(false, "Abu", "Lu, cómo andás? Mañana te llamo", false);
+            Phone.AddOld(false, "Abu", "Lu, cómo andás? Mañana te llamo", "Hace 2 meses");
+            Phone.AddOld(false, "Abu", "[Audio 0:41]", null);
             if (c > Checkpoint.NoPuedoDormir)
             {
                 Phone.AddMessage(true, "Tiago", "me voy a ver unos tiktoks a ver si me da sueño", false);
-                Phone.AddMessage(false, "Abu", "[Audio 0:41]", false);
             }
 
             // Luis
@@ -265,7 +265,7 @@ namespace JuegoDeMiedo
             if (startPose && item == refs.towel)
             {
                 // Al principio la toalla está sobre los pies de la cama
-                item.transform.position = refs.bed.transform.position + new Vector3(0f, 0.66f, 1.25f);
+                item.transform.position = refs.bed.transform.position + new Vector3(0f, 0.655f, 0.68f);
                 item.transform.rotation = Quaternion.Euler(0, 0, 90);
             }
         }
@@ -535,7 +535,6 @@ namespace JuegoDeMiedo
             yield return Think("Qué triste que no haya nadie jugando a nada en el Discord.");
 
             // El audio de Abu
-            Phone.AddMessage(false, "Abu", "[Audio 0:41]", false);
             abuChoiceMade = false;
             Phone.AbuChoicePending = true;
             yield return Think("El chat del abu... y yo nunca escuché su último audio.");
@@ -786,7 +785,7 @@ namespace JuegoDeMiedo
             bool water = false;
             refs.sinkHook.Set("Servir un vaso de agua", _ => water = true);
             refs.kitchenSwitch.usable = false;
-            refs.kitchenSwitch.notUsableThought = "Si prendo la luz de la cocina se despierta mamá.";
+            refs.kitchenSwitch.notUsableThought = "No, si prendo todo me desvelo. Con lo que se ve, alcanza.";
             refs.jacketReal.SetActive(false);
             refs.jacketMan.SetActive(true);
             yield return UntilHint(() => refs.kitchenZone.PlayerInside, "Bajá a la cocina a buscar agua.", 30f, 45f);
@@ -1080,7 +1079,7 @@ namespace JuegoDeMiedo
             yield return P.TurnToward(m.transform.position + Vector3.up * 1.5f, 0.7f);
             yield return LuisSays("No sé... tengo miedo.");
             yield return Say(m, "A ver, tranquilo. Tratá de respirar.");
-            yield return Say(m, "Andá a tu cama e intentá dormir, como lo practicaste antes.");
+            yield return Say(m, "Andá a tu cama e intentá dormir, como hablamos en la cena.");
             yield return Say(m, "Si te sigue dando mucho miedo, venís para mi pieza y vemos qué hacemos.");
             refs.momCurtain.flapping = false;
             refs.momCurtain.SetClosed(true);
@@ -1182,6 +1181,8 @@ namespace JuegoDeMiedo
         {
             refs.weather.Calm(25f);
             refs.sleep.targetBlur = 0.35f;
+            // El screamer sale en un momento al azar, entre 2 y 3 minutos después de que empieza la calma
+            float screamerAt = Time.time + UnityEngine.Random.Range(120f, 180f);
             yield return Wait(6f);
             yield return Think("Ya casi no llueve.");
             yield return Calm(45f);
@@ -1193,7 +1194,10 @@ namespace JuegoDeMiedo
                 yield return Wait(3.5f);
                 Phone.ShowBriefly(false);
             }
-            yield return Calm(25f);
+            yield return Calm(Mathf.Max(0f, screamerAt - Time.time - 16f));
+            if (P.IsLying) Objective.Set("Quedate acostado e intentá dormir.");
+            while (Time.time < screamerAt) yield return null;
+            Objective.Clear();
 
             // Screamer, sin aviso
             bool fixedRituals = refs.mirrorSpot.IsFilled && refs.chairSpot.IsFilled;

@@ -46,10 +46,56 @@ namespace JuegoDeMiedo
             };
         }
 
+        bool inHouse, finished;
+
+        void Update()
+        {
+            // Termina cuando vuelve al menú, aunque estuviera a mitad de camino hacia algo
+            if (finished) return;
+            if (R != null) inHouse = true;
+            if (!inHouse || SceneManager.GetActiveScene().name != "MenuPrincipal") return;
+            finished = true;
+            StopAllCoroutines();
+            Log($"FIN. Volvió al menú. Problemas anotados: {problems}.");
+            Application.Quit();
+        }
+
         void Log(string s) => Debug.Log($"[Robot] {(int)(Time.time / 60f):00}:{(int)(Time.time % 60f):00} {s}");
         void Problem(string s) { problems++; Log("PROBLEMA: " + s); }
 
-        void Start() => StartCoroutine(Main());
+        void Start()
+        {
+            StartCoroutine(Main());
+            var args = Environment.GetCommandLineArgs();
+            int f = Array.IndexOf(args, "-fotos");
+            if (f >= 0 && f + 1 < args.Length) StartCoroutine(Photos(args[f + 1]));
+        }
+
+        /// <summary>Con "-fotos carpeta": cada tanto guarda lo que está viendo Luis, para revisar cómo se ve el juego de verdad.</summary>
+        IEnumerator Photos(string dir)
+        {
+            System.IO.Directory.CreateDirectory(dir);
+            int n = 0;
+            while (true)
+            {
+                yield return new WaitForSeconds(6f);
+                var cam = Camera.main;
+                if (cam == null || R == null) continue;
+                var rt = RenderTexture.GetTemporary(960, 540, 24, RenderTextureFormat.ARGB32);
+                var before = cam.targetTexture;
+                cam.targetTexture = rt;
+                cam.Render();
+                cam.targetTexture = before;
+                RenderTexture.active = rt;
+                var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                RenderTexture.active = null;
+                RenderTexture.ReleaseTemporary(rt);
+                string name = $"{n++:000}_{GameState.Current.Checkpoint}";
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, name + ".png"), tex.EncodeToPNG());
+                Destroy(tex);
+            }
+        }
 
         IEnumerator Main()
         {
@@ -68,12 +114,6 @@ namespace JuegoDeMiedo
             bool warned = false;
             while (true)
             {
-                if (SceneManager.GetActiveScene().name == "MenuPrincipal")
-                {
-                    Log($"FIN. Volvió al menú. Problemas anotados: {problems}.");
-                    Application.Quit();
-                    yield break;
-                }
                 if (R == null) { yield return null; continue; }
                 if (GameState.Current != null && GameState.Current.Checkpoint != lastCp)
                 {
