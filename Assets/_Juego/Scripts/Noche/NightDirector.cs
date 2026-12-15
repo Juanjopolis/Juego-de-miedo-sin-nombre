@@ -889,7 +889,7 @@ namespace JuegoDeMiedo
             yield return Think("Es... es el Gordito. Está todo mojado.");
             bool opened = false;
             refs.luisWindow.Set("Abrir la ventana", _ => opened = true);
-            yield return UntilHint(() => opened, "Abrile la ventana a Gordito (E en la ventana).", 15f, 30f);
+            yield return UntilHint(() => opened, "Abrile la ventana al Gordito (E en la ventana).", 15f, 30f);
             refs.luisWindow.Clear();
             S.abrioVentanaGordito = true;
             refs.catSilhouette.SetActive(false);
