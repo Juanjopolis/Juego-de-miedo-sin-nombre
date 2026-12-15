@@ -478,8 +478,8 @@ namespace JuegoDeMiedo.EditorTools
             WallZ("Pared_Suite_Oeste", 8.2f, 0, 1.8f, UP, CH, m.Wall);
 
             // --- Hueco de la escalera ---
-            WallZ("Escalera_Pared_Oeste", 6 - T / 2, 5.0f, 9.0f, 0, UP + CH, m.Wall);
-            WallZ("Escalera_Pared_Este", 7.2f + T / 2, 5.0f, 9.0f, 0, UP + CH, m.Wall);
+            WallZ("Escalera_Pared_Oeste", 6 - T / 2, 5.4f, 9.0f, 0, UP + CH, m.Wall);
+            WallZ("Escalera_Pared_Este", 7.2f + T / 2, 5.4f, 9.0f, 0, UP + CH, m.Wall);
             Block("Escalera_Fondo_Alto", s, new Vector3(6, CH, 8.4f), new Vector3(7.2f, UP + CH, 8.4f + T), m.Wall);
             Block("Escalera_Techo", s, new Vector3(6 - T, UP + CH, 5.4f), new Vector3(7.2f + T, UP + CH + 0.2f, 8.4f + T), m.Ceiling);
         }
@@ -777,7 +777,8 @@ namespace JuegoDeMiedo.EditorTools
             Block("Cama_Frazada", mom, new Vector3(6.2f, UP + 0.62f, 1.88f), new Vector3(7.58f, UP + 0.66f, 3.42f), m.Curtain);
             Block("Cama_Respaldo", mom, new Vector3(5.6f, UP, 1.85f), new Vector3(5.68f, UP + 1.2f, 3.45f), m.DarkWood);
             Block("Mesa_de_Luz_Mama", mom, new Vector3(5.62f, UP, 3.5f), new Vector3(6.05f, UP + 0.55f, 3.92f), m.Wood);
-            Block("Placard", mom, new Vector3(8.4f, UP, 3.3f), new Vector3(9.9f, UP + 2.2f, 3.9f), m.Wood);
+            // Placard contra la pared este, lejos de la puerta (antes tapaba la entrada)
+            Block("Placard", mom, new Vector3(9.35f, UP, 1.95f), new Vector3(9.94f, UP + 2.2f, 3.0f), m.Wood);
             r.momBedPoint = Point("Mama_Acostada", new Vector3(6.85f, UP + 0.75f, 2.65f), 270f, mom);
             r.momBathPoint = Point("Mama_Sale_Del_Bano", new Vector3(8.8f, UP, 2.4f), 0, mom);
             // Ventana de mamá (se abre con la tormenta) con cortina que vuela
@@ -1222,7 +1223,7 @@ namespace JuegoDeMiedo.EditorTools
             var flash = torchGo.AddComponent<Light>();
             flash.type = LightType.Spot;
             flash.color = new Color(0.95f, 0.97f, 1f);
-            flash.intensity = 4f;
+            flash.intensity = 2.6f;
             flash.range = 14f;
             flash.spotAngle = 60f;
             flash.innerSpotAngle = 25f;

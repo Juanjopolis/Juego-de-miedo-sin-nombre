@@ -21,6 +21,8 @@ namespace JuegoDeMiedo
         /// <summary>0 chico, 1 mediano, 2 grande.</summary>
         public static int SubtitleSize { get => PlayerPrefs.GetInt("subs_size", 1); set { PlayerPrefs.SetInt("subs_size", value); PlayerPrefs.Save(); } }
 
+        public static bool ShowObjectives { get => PlayerPrefs.GetInt("show_objectives", 1) == 1; set { PlayerPrefs.SetInt("show_objectives", value ? 1 : 0); PlayerPrefs.Save(); } }
+
         public static int SubtitleFontSize => SubtitleSize switch { 0 => 26, 2 => 40, _ => 32 };
 
         static float Get(string key, float def) => PlayerPrefs.GetFloat(key, def);

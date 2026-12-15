@@ -35,6 +35,7 @@ namespace JuegoDeMiedo
             var sub3 = UIKit.Label(col, "Subtítulos", 30, TextAnchor.MiddleLeft, UIKit.DimText, FontStyle.Bold);
             sub3.rectTransform.sizeDelta = new Vector2(820, 56);
             UIKit.Cycle(UIKit.Row(col, "Tamaño"), new[] { "Chico", "Mediano", "Grande" }, GameSettings.SubtitleSize, i => GameSettings.SubtitleSize = i);
+            UIKit.Cycle(UIKit.Row(col, "Mostrar qué hacer"), new[] { "No", "Sí" }, GameSettings.ShowObjectives ? 1 : 0, i => GameSettings.ShowObjectives = i == 1);
 
             var back = UIKit.Button(root.transform, "Volver", onBack);
             ((RectTransform)back.transform).anchoredPosition = new Vector2(0, -440);

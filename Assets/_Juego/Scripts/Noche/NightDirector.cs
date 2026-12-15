@@ -73,6 +73,7 @@ namespace JuegoDeMiedo
             phaseToken++;
             StopAllCoroutines();
             Subtitles.Clear();
+            Objective.Clear();
             flow = StartCoroutine(Run(c));
         }
 
@@ -309,17 +310,22 @@ namespace JuegoDeMiedo
         /// <summary>Espera hasta que pase algo, recordándole al jugador qué hacer si se queda trabado.</summary>
         IEnumerator UntilHint(Func<bool> cond, string hint, float firstDelay = 35f, float every = 55f)
         {
-            float t = 0f, next = firstDelay;
+            if (cond()) yield break;
+            Objective.Set(hint);
+            float t = 0f, next = Mathf.Min(firstDelay, 25f);
             while (!cond())
             {
                 t += Time.deltaTime;
                 if (t >= next && !string.IsNullOrEmpty(hint))
                 {
-                    Subtitles.Think(hint);
-                    next += every;
+                    // Si el cartel está apagado en Opciones, Luis lo piensa en voz alta; si no, el cartel titila
+                    if (GameSettings.ShowObjectives) Objective.Pulse();
+                    else Subtitles.Think(hint);
+                    next += Mathf.Min(every, 40f);
                 }
                 yield return null;
             }
+            Objective.Clear();
         }
 
         IEnumerator Think(string line) { yield return Wait(Subtitles.Think(line) + 0.2f); }
@@ -352,6 +358,7 @@ namespace JuegoDeMiedo
         IEnumerator Calm(float seconds)
         {
             // Momento de calma: sólo sonidos de la casa
+            if (P.IsLying) Objective.Set("Quedate acostado e intentá dormir.");
             float t = 0f;
             while (t < seconds)
             {
@@ -360,6 +367,7 @@ namespace JuegoDeMiedo
                 t += step;
                 if (UnityEngine.Random.value < 0.4f) Sfx("crujido", P.transform.position + UnityEngine.Random.onUnitSphere * 4f, 0.25f);
             }
+            Objective.Clear();
         }
 
         void SetTv(bool on)
@@ -390,12 +398,12 @@ namespace JuegoDeMiedo
             yield return Say(m, "Hoy llamó tu papá... bueno. Lo de siempre. Dice que el sábado no puede.");
             yield return LuisSays("Ah. Obvio.");
             yield return Say(m, "No le des bola. Llevá el plato, dale.");
-            yield return UntilHint(() => plateTaken, "Llevo el plato a la cocina.", 15f, 40f);
+            yield return UntilHint(() => plateTaken, "Llevá el plato a la cocina: mirá el plato de la mesa y apretá E.", 15f, 40f);
             refs.plateHook.transform.parent.gameObject.SetActive(false);
             refs.plateHook.Clear();
             Sfx("vaso", refs.sinkHook.transform.position, 0.12f);
             yield return Think("Lo dejo en la bacha.");
-            yield return UntilHint(() => refs.kitchenZone.PlayerInside, "La cocina está para allá, al oeste del comedor.", 20f, 40f);
+            yield return UntilHint(() => refs.kitchenZone.PlayerInside, "Andá a la cocina con mamá (la puerta al oeste del comedor).", 20f, 40f);
             yield return LuisSays("¿Lavo, ma?");
             m.Face(P.transform.position);
             yield return Say(m, "No, tranqui Lu, dejá. Andá a acostarte.");
@@ -407,7 +415,7 @@ namespace JuegoDeMiedo
             yield return LuisSays("Ya sé, ya sé. Tengo catorce, ma.");
             yield return Say(m, "Ya sé que tenés catorce. Buenas noches, Lu.");
             StartCoroutine(WalkAndHide(m, refs.livingStairsPoint.position));
-            yield return UntilHint(() => InRoom, "Me voy a mi pieza. Arriba, por la escalera del living.", 25f, 45f);
+            yield return UntilHint(() => InRoom, "Andá a tu pieza: arriba, por la escalera del living. Es la primera puerta del pasillo.", 25f, 45f);
         }
 
         bool plateTaken;
@@ -437,14 +445,16 @@ namespace JuegoDeMiedo
                     saidChair = true;
                     Subtitles.Say("Luis", "Si dejás una silla vacía, estás invitando a que alguien se siente.");
                 }
-                if (t > 50f)
+                Objective.Set(RitualList());
+                if (t > 40f)
                 {
                     t = 0f;
-                    string r = LieDownCheck();
-                    Subtitles.Think(r ?? "Ya está. Me acuesto.");
+                    if (GameSettings.ShowObjectives) Objective.Pulse();
+                    else Subtitles.Think(LieDownCheck() ?? "Ya está. Me acuesto.");
                 }
                 yield return null;
             }
+            Objective.Clear();
             requireRituals = false;
             RitualsChanged();
             // Deja el celular cargando en la mesa de luz
@@ -455,6 +465,18 @@ namespace JuegoDeMiedo
             yield return Think("La puerta queda un poquito abierta. Por las dudas.");
             yield return Wait(2f);
             yield return FadeOutToNext();
+        }
+
+        string RitualList()
+        {
+            static string Item(bool done, string text) => done ? $"\n<color=#8fc48f>  ■  {text}</color>" : $"\n  □  {text}";
+            bool rituals = refs.mirrorSpot.IsFilled && refs.curtain.isClosed && refs.chairSpot.IsFilled;
+            return "Los rituales antes de dormir:"
+                + Item(refs.mirrorSpot.IsFilled, "Tapá el espejo con la toalla (está sobre la cama)")
+                + Item(refs.curtain.isClosed, "Cerrá la cortina de la ventana")
+                + Item(refs.chairSpot.IsFilled, "Poné la ropa del piso arriba de la silla")
+                + Item(rituals && !refs.luisRoomSwitch.isOn, "Apagá la luz (llave al lado de la puerta)")
+                + Item(false, "Acostate (E en la cama)");
         }
 
         // =====================================================================
@@ -476,7 +498,7 @@ namespace JuegoDeMiedo
             refs.phoneOnNightstand.transform.parent.gameObject.SetActive(false);
             Phone.HasPhone = true;
             Hint("Tab: sacar el celular · con el celular: 1 Tiago, 2 Abu, 3 videos");
-            yield return UntilHint(() => Phone.IsRaised, "Saco el celu (Tab).", 20f, 40f);
+            yield return UntilHint(() => Phone.IsRaised, "Sacá el celular (Tab).", 20f, 40f);
 
             // Chat con Tiago que se va apagando
             yield return Wait(3f);
@@ -499,7 +521,7 @@ namespace JuegoDeMiedo
             abuChoiceMade = false;
             Phone.AbuChoicePending = true;
             yield return Think("El chat del abu... todavía está el audio.");
-            yield return UntilHint(() => abuChoiceMade, "En el chat de Abu (2) puedo escuchar el audio (1) o no (2).", 25f, 45f);
+            yield return UntilHint(() => abuChoiceMade, "Abrí el chat de Abu (con el celular, tecla 2) y elegí: 1 reproducir el audio, 2 no reproducirlo.", 25f, 45f);
             S.decidioAudioAbu = true;
             if (abuChoice)
             {
@@ -524,9 +546,11 @@ namespace JuegoDeMiedo
             yield return Wait(3f);
 
             // La figura en la puerta, mientras mira la pantalla
-            yield return UntilHint(() => Phone.IsRaised && Phone.RaisedSeconds > 0f, "Miro videos un rato, para no pensar (Tab, 3).", 15f, 30f);
+            yield return UntilHint(() => Phone.IsRaised && Phone.RaisedSeconds > 0f, "Mirá videos para distraerte (Tab y después 3).", 15f, 30f);
             Phone.ResetCounters();
+            Objective.Set("Mirá videos para distraerte (Tab y después 3).");
             yield return Until(() => Phone.IsRaised && Phone.RaisedSeconds > 6f);
+            Objective.Clear();
             yield return FigureRun();
             yield return Wait(0.6f);
             Scare("latido", 0.8f);
@@ -537,7 +561,7 @@ namespace JuegoDeMiedo
             requireLampOn = true;
             refs.lamp.usable = true;
             yield return Think("Cierro la puerta. Y prendo la lamparita.");
-            yield return WaitLyingDown("Cierro la puerta y prendo la lamparita de la mesa de luz.");
+            yield return WaitLyingDown("Cerrá la puerta de tu pieza, prendé la lamparita de la mesa de luz y acostate (E en la cama).");
             requireDoorClosed = requireLampOn = false;
             yield return Wait(3f);
             yield return FadeOutToNext();
@@ -590,7 +614,7 @@ namespace JuegoDeMiedo
             refs.windowHangingFigure.SetActive(true);
             var fig = refs.windowHangingFigure.transform.position + Vector3.up * 0.6f;
             yield return UntilHint(() => P.IsInView(fig) && Vector3.Angle(P.playerCamera.transform.forward, fig - P.playerCamera.transform.position) < 25f,
-                "El ruido venía de la ventana. Por el costado de la cortina...", 15f, 35f);
+                "Mirá hacia la ventana, por el borde de la cortina (a tu izquierda).", 15f, 35f);
             Scare("latido", 0.9f);
             P.AddShake(0.1f);
             yield return Think("Hay alguien... colgado del techo. Mirándome.");
@@ -598,7 +622,7 @@ namespace JuegoDeMiedo
             bool rubbed = false;
             void OnRub() => rubbed = true;
             refs.sleep.RubbedEyes += OnRub;
-            yield return UntilHint(() => rubbed, "Me refriego los ojos (mantener Espacio).", 12f, 25f);
+            yield return UntilHint(() => rubbed, "Mantené apretado Espacio para refregarte los ojos.", 12f, 25f);
             refs.sleep.RubbedEyes -= OnRub;
             refs.windowHangingFigure.SetActive(false);
             refs.sleep.targetBlur = 0.3f;
@@ -625,7 +649,7 @@ namespace JuegoDeMiedo
             P.AddShake(0.2f);
             yield return Think("¡¿Qué es eso?! ¿Quién golpea así a esta hora?");
             yield return Think("Es la puerta de entrada.");
-            yield return UntilHint(() => answered, "Bajo a la puerta de entrada.", 30f, 45f);
+            yield return UntilHint(() => answered, "Bajá a la puerta de entrada (planta baja, del lado del living) y abrí con E.", 30f, 45f);
             refs.frontDoorHook.Clear();
             refs.frontDoor.SetOpen(true);
             var g = refs.guardia;
@@ -651,7 +675,7 @@ namespace JuegoDeMiedo
             sawMom = false;
             requireSawMom = true;
             StartCoroutine(WatchMom());
-            yield return WaitLyingDown("Me fijo si mamá está bien, y me vuelvo a la cama.");
+            yield return WaitLyingDown("Andá a ver a mamá (la última puerta del pasillo, a la derecha). Después volvé a tu cama.");
             requireSawMom = false;
             refs.mariana.Show(false);
             refs.momDoor.SetAngleInstant(0f);
@@ -697,7 +721,7 @@ namespace JuegoDeMiedo
             yield return Think("¡La tele! ¡Va a despertar a todo el barrio!");
             bool off = false;
             refs.tvHook.Set("Apagar la tele", _ => off = true);
-            yield return UntilHint(() => off, "Bajo a apagar la tele del living.", 25f, 40f);
+            yield return UntilHint(() => off, "Bajá al living y apagá la tele (E).", 25f, 40f);
             refs.tvHook.Clear();
             GameAudio.StopLoop(refs.tvSpeaker.gameObject);
             Sfx("tele_off", refs.tvSpeaker.position, 0.6f);
@@ -727,7 +751,7 @@ namespace JuegoDeMiedo
             yield return Say(m, "Andá a dormir, Lu. Es tardísimo.");
             StartCoroutine(WalkAndHide(m, refs.livingStairsPoint.position + new Vector3(0, 0, -0.6f)));
             StartCoroutine(WalkAndHide(cat, refs.kitchenZone.transform.position));
-            yield return WaitLyingDown("Me vuelvo a la cama.");
+            yield return WaitLyingDown("Volvé a tu cama y acostate.");
             yield return Calm(12f);
             yield return FadeOutToNext();
         }
@@ -747,7 +771,7 @@ namespace JuegoDeMiedo
             refs.kitchenSwitch.notUsableThought = "Si prendo la luz de la cocina se despierta mamá.";
             refs.jacketReal.SetActive(false);
             refs.jacketMan.SetActive(true);
-            yield return UntilHint(() => refs.kitchenZone.PlayerInside, "Bajo a la cocina a buscar agua.", 30f, 45f);
+            yield return UntilHint(() => refs.kitchenZone.PlayerInside, "Bajá a la cocina a buscar agua.", 30f, 45f);
             yield return Think("¿Y esto? El vaso... Gordito, otra vez.");
 
             // El hombre sonriendo al fondo
@@ -780,12 +804,12 @@ namespace JuegoDeMiedo
                 }
             }
             refs.kitchenSwitch.usable = true;
-            yield return UntilHint(() => water, "Me sirvo un vaso de agua en la canilla.", 20f, 40f);
+            yield return UntilHint(() => water, "Servite agua en la canilla de la cocina (E).", 20f, 40f);
             refs.sinkHook.Clear();
             Sfx("agua", refs.sinkHook.transform.position, 0.6f);
             yield return Wait(2.5f);
             yield return Think("Listo. A la cama.");
-            yield return WaitLyingDown("Vuelvo a la cama.");
+            yield return WaitLyingDown("Volvé a tu cama y acostate.");
 
             // 02:30 · Se quema el foco
             refs.clock.JumpTo(2, 30);
@@ -831,7 +855,7 @@ namespace JuegoDeMiedo
             yield return Think("Alguien está golpeando la ventana. Como si quisiera abrirla.");
             var glass = refs.luisWindow.transform.position;
             yield return UntilHint(() => !refs.curtain.isClosed && P.IsLookingAt(glass, 25f, 4f, refs.luisWindow.transform),
-                "Abro la cortina y miro la ventana.", 25f, 40f);
+                "Abrí la cortina (E) y mirá la ventana.", 25f, 40f);
             stop = true;
             refs.catSilhouette.SetActive(true);
             yield return Wait(0.6f);
@@ -844,7 +868,7 @@ namespace JuegoDeMiedo
             yield return Think("Es... es Gordito. Está empapado.");
             bool opened = false;
             refs.luisWindow.Set("Abrir la ventana", _ => opened = true);
-            yield return UntilHint(() => opened, "Le abro la ventana a Gordito.", 15f, 30f);
+            yield return UntilHint(() => opened, "Abrile la ventana a Gordito (E en la ventana).", 15f, 30f);
             refs.luisWindow.Clear();
             S.abrioVentanaGordito = true;
             refs.catSilhouette.SetActive(false);
@@ -875,7 +899,7 @@ namespace JuegoDeMiedo
             S.seSacoMedias = true;
             refs.socksOnFloor.SetActive(true);
             yield return Think("Me saco las medias. Puaj.");
-            yield return WaitLyingDown("Cierro la cortina y me acuesto.");
+            yield return WaitLyingDown("Cerrá la cortina y acostate.");
             yield return Calm(15f);
             yield return FadeOutToNext();
         }
@@ -905,7 +929,7 @@ namespace JuegoDeMiedo
 
             bool grabbed = false;
             refs.bowlShelfHook.Set("Agarrar un bowl", _ => grabbed = true);
-            yield return UntilHint(() => grabbed, "Bajo a la cocina a buscar un bowl de metal (en el estante).", 40f, 50f);
+            yield return UntilHint(() => grabbed, "Bajá a la cocina y agarrá un bowl de metal del estante (E).", 40f, 50f);
             refs.bowlShelfHook.Clear();
 
             // Se cae otro bowl con un estruendo
@@ -921,7 +945,7 @@ namespace JuegoDeMiedo
             // Rituales rotos mientras está abajo (no se avisa)
             BreakRituals();
 
-            yield return UntilHint(() => refs.carry.Held == bowl, "Levanto el bowl que se cayó.", 15f, 30f);
+            yield return UntilHint(() => refs.carry.Held == bowl, "Levantá el bowl que se cayó al piso (E).", 15f, 30f);
             yield return Wait(1.2f);
 
             // Mamá pegadísima atrás
@@ -950,12 +974,12 @@ namespace JuegoDeMiedo
             P.InputLocked = false;
             StartCoroutine(WalkAndHide(m, refs.livingStairsPoint.position));
 
-            yield return UntilHint(() => refs.leakSpot.IsFilled, "Pongo el bowl abajo de la gotera, en mi pieza.", 40f, 50f);
+            yield return UntilHint(() => refs.leakSpot.IsFilled, "Llevá el bowl a tu pieza y ponelo abajo de la gotera, en el rincón (E).", 40f, 50f);
             S.bowlBajoGotera = true;
             var drip = refs.leakDrip.GetComponentInChildren<CategorizedSource>();
             if (drip != null) drip.FadeTo(0.35f, 1f);
             yield return Think("Listo. Por lo menos no se moja todo.");
-            yield return WaitLyingDown("Ya está. A la cama.");
+            yield return WaitLyingDown("Acostate.");
             RitualsChanged();
             yield return Calm(20f);
             yield return FadeOutToNext();
@@ -1008,7 +1032,7 @@ namespace JuegoDeMiedo
             refs.momDoor.SetAngleInstant(-30f);
             refs.momCurtain.SetClosed(false);
             refs.momCurtain.flapping = true;
-            yield return UntilHint(() => refs.momRoomZone.PlayerInside, "Voy a la pieza de mamá, al fondo del pasillo.", 30f, 45f);
+            yield return UntilHint(() => refs.momRoomZone.PlayerInside, "Andá a la pieza de mamá, al fondo del pasillo.", 30f, 45f);
             yield return Wait(0.6f);
             Scare("latido", 0.9f);
             yield return LuisSays("¿Mamá?");
@@ -1032,7 +1056,7 @@ namespace JuegoDeMiedo
             yield return Say(m, "Si te sigue dando mucho miedo, venís para mi pieza y vemos qué hacemos.");
             refs.momCurtain.flapping = false;
             refs.momCurtain.SetClosed(true);
-            yield return WaitLyingDown("Vuelvo a mi pieza.");
+            yield return WaitLyingDown("Volvé a tu pieza y acostate.");
             m.Show(false);
             refs.momDoor.SetAngleInstant(0f);
             refs.momBathDoor.SetAngleInstant(0f);
@@ -1055,7 +1079,7 @@ namespace JuegoDeMiedo
             knockedMom = false;
             refs.momDoorKnock.Set("Tocar la puerta de mamá", _ => knockedMom = true, () => canDecideHallway);
 
-            yield return UntilHint(() => refs.hallZone.PlayerInside, "Salgo al pasillo, hacia la pieza de mamá.", 30f, 45f);
+            yield return UntilHint(() => refs.hallZone.PlayerInside, "Salí al pasillo y andá hacia la pieza de mamá.", 30f, 45f);
             refs.sleep.targetBlur = 0.75f;
             Sfx("bostezo", P.transform.position + Vector3.up * 1.5f, 0.6f);
             P.walkSpeed = baseWalk * 0.6f;
@@ -1063,6 +1087,7 @@ namespace JuegoDeMiedo
             // La silueta al fondo
             var sil = refs.hallSilhouette;
             sil.SetActive(true);
+            Objective.Set("Seguí por el pasillo hacia la pieza de mamá.");
             yield return Until(() => P.IsInView(sil.transform.position + Vector3.up) || P.transform.position.x > 7f);
             yield return Wait(1.2f);
             sil.SetActive(false);
@@ -1080,7 +1105,9 @@ namespace JuegoDeMiedo
             }
             canDecideHallway = true;
             requireDoorClosed = true;
+            Objective.Set("Elegí: tocá la puerta de mamá (E)...\no volvé a tu pieza, cerrá la puerta y acostate.");
             yield return Until(() => knockedMom || P.IsLying);
+            Objective.Clear();
             P.walkSpeed = baseWalk;
             requireDoorClosed = false;
             refs.momDoorKnock.Clear();
@@ -1219,7 +1246,7 @@ namespace JuegoDeMiedo
             var m = refs.mariana;
             m.Show(true);
             m.Place(new Vector3(2.6f, 0f, 2.4f), 0f);
-            yield return UntilHint(() => refs.kitchenZone.PlayerInside, "Bajo a la cocina. Mamá debe estar haciendo el desayuno.", 25f, 45f);
+            yield return UntilHint(() => refs.kitchenZone.PlayerInside, "Bajá a la cocina.", 25f, 45f);
             m.Face(P.transform.position);
             yield return Say(m, "Buen día, Lu. ¿Pudiste dormir?");
             yield return LuisSays("Más o menos. Ma, ¿viste a Gordito? Anoche se hizo pis en mi pieza.");
@@ -1237,7 +1264,7 @@ namespace JuegoDeMiedo
             refs.momPhoneHook.Set("Agarrar el celular de mamá", _ => took = true);
             Sfx("notificacion", phoneProp.transform.position, 0.5f);
             yield return Think("Mamá se olvidó el celular en la mesa del comedor.");
-            yield return UntilHint(() => took, "El celular de mamá está en la mesa del comedor.", 20f, 40f);
+            yield return UntilHint(() => took, "Agarrá el celular de mamá: está en la mesa del comedor (E).", 20f, 40f);
             refs.momPhoneHook.Clear();
             phoneProp.SetActive(false);
             PauseMenu.Blocked = true;
