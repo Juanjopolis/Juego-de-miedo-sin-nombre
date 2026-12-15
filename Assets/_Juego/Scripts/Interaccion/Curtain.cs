@@ -44,7 +44,13 @@ namespace JuegoDeMiedo
 
         void Update()
         {
-            if (!flapping) return;
+            if (!flapping)
+            {
+                // Cuando deja de volar, vuelve a colgar derecha
+                if (cloth.localRotation != Quaternion.identity)
+                    cloth.localRotation = Quaternion.Slerp(cloth.localRotation, Quaternion.identity, Time.deltaTime * 6f);
+                return;
+            }
             float t = Time.time;
             cloth.localRotation = Quaternion.Euler(Mathf.Sin(t * 3.1f) * 25f + Mathf.Sin(t * 7.3f) * 10f, 0, Mathf.Sin(t * 2.3f) * 8f);
         }

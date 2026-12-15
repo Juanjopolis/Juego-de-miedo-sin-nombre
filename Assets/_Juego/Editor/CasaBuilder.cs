@@ -779,7 +779,8 @@ namespace JuegoDeMiedo.EditorTools
             Block("Mesa_de_Luz_Mama", mom, new Vector3(5.62f, UP, 3.5f), new Vector3(6.05f, UP + 0.55f, 3.92f), m.Wood);
             // Placard contra la pared este, lejos de la puerta (antes tapaba la entrada)
             Block("Placard", mom, new Vector3(9.35f, UP, 1.95f), new Vector3(9.94f, UP + 2.2f, 3.0f), m.Wood);
-            r.momBedPoint = Point("Mama_Acostada", new Vector3(6.85f, UP + 0.75f, 2.65f), 270f, mom);
+            // Punto de los pies: el cuerpo acostado se estira hacia el respaldo (oeste), boca arriba
+            r.momBedPoint = Point("Mama_Acostada", new Vector3(7.45f, UP + 0.83f, 2.65f), 90f, mom);
             r.momBathPoint = Point("Mama_Sale_Del_Bano", new Vector3(8.8f, UP, 2.4f), 0, mom);
             // Ventana de mamá (se abre con la tormenta) con cortina que vuela
             var mcurt = Group("Cortina_Mama", mom);
