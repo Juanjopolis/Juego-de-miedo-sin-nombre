@@ -20,7 +20,7 @@ namespace JuegoDeMiedo.EditorTools
             var options = new BuildPlayerOptions
             {
                 scenes = new[] { "Assets/_Juego/Escenas/MenuPrincipal.unity", "Assets/_Juego/Escenas/Casa.unity" },
-                locationPathName = "Build/Demo/NoApaguesLaLuz.exe",
+                locationPathName = "Build/Demo/CerraLosOjos.exe",
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.None,
             };

@@ -1290,7 +1290,12 @@ namespace JuegoDeMiedo
             refs.chairSpot.Placed = null;
             refs.curtain.SetClosed(false);
             refs.gordito.Show(false);
-            foreach (var l in refs.fillLights) l.intensity *= 1.8f;
+            // Luz de día nublado en toda la casa (la escena se vuelve a cargar al salir al menú)
+            RenderSettings.ambientLight = new Color(0.3f, 0.31f, 0.33f);
+            RenderSettings.fog = false;
+            P.playerCamera.backgroundColor = new Color(0.62f, 0.68f, 0.75f);
+            foreach (var l in FindObjectsByType<Light>())
+                if (l.name.StartsWith("Relleno_")) { l.color = new Color(1f, 0.95f, 0.87f); l.intensity *= 1.8f; }
             refs.clock.JumpTo(7, 40);
             P.InputLocked = false;
             PauseMenu.Blocked = false;
@@ -1313,25 +1318,24 @@ namespace JuegoDeMiedo
             yield return LuisSays("El Gordito. El gato.");
             yield return Say(m, "¿Qué gato, Lu?");
             yield return Wait(2f);
-            yield return Say(m, "Desayuná, que se te hace tarde. Me voy a cambiar.");
-            StartCoroutine(WalkAndHide(m, refs.livingStairsPoint.position));
+            yield return Say(m, "Desayuná, que se te hace tarde. Tengo que hacer un llamado.");
 
-            // El celular de mamá
-            var phoneProp = refs.momPhoneHook.transform.parent.gameObject;
-            phoneProp.SetActive(true);
-            bool took = false;
-            refs.momPhoneHook.Set("Agarrar el celular de mamá", _ => took = true);
-            Sfx("notificacion", phoneProp.transform.position, 0.5f);
-            yield return Think("Mamá se olvidó el celular en la mesa del comedor.");
-            yield return UntilHint(() => took, "Agarrá el celular de mamá: está en la mesa del comedor (E).", 20f, 40f);
+            // Mamá se va al comedor y habla por teléfono, de espaldas. Luis la escucha.
+            var momPhone = refs.momPhoneHook.transform.parent;
             refs.momPhoneHook.Clear();
-            phoneProp.SetActive(false);
-            PauseMenu.Blocked = true;
-            P.InputLocked = true;
-            yield return fader.FadeTo(1f, 1.5f);
-            fader.SetCard("", "Más tarde. Mamá habla por teléfono con el papá de Luis.");
-            yield return Wait(3f);
-            fader.SetCard("", "");
+            var tableParent = momPhone.parent;
+            momPhone.gameObject.SetActive(true);
+            momPhone.SetParent(m.transform, false);
+            momPhone.localPosition = new Vector3(0.135f, 1.53f, 0.03f);
+            momPhone.localRotation = Quaternion.LookRotation(new Vector3(0, 1f, -0.25f), Vector3.right);
+            yield return m.WalkTo(new Vector3(4.5f, 0, 4.15f));
+            yield return m.WalkTo(new Vector3(5.7f, 0, 4.4f));
+            yield return m.WalkTo(new Vector3(8.8f, 0, 4.4f));
+            yield return m.WalkTo(new Vector3(8.9f, 0, 3.0f));
+            m.Face(new Vector3(20f, 0, 3.0f));
+            yield return UntilHint(() => P.transform.position.x > 5.1f && P.transform.position.z < 5.2f, "Mamá se fue al comedor. Andá con ella.", 15f, 30f);
+            Objective.Clear();
+            yield return Wait(0.5f);
             string[] call =
             {
                 "Hola. Sí, soy yo. ...No, escuchame un segundo.",
@@ -1344,9 +1348,66 @@ namespace JuegoDeMiedo
                 "Está bien. Chau.",
             };
             foreach (var line in call) yield return Say(m, line);
-            GameAudio.Play2D(SynthSounds.Get("balbuceo"), SoundCategory.Voces, 0.35f, 0.8f);
+            GameAudio.PlayAt(SynthSounds.Get("balbuceo"), m.transform.position + Vector3.up * 1.5f, SoundCategory.Voces, 0.6f, 2f, 0.8f);
             yield return Wait(Subtitles.Say("Mariana", "<i>(llora)</i>", 4f) + 1f);
+
+            // Deja el celular en la mesa, prendido, y se va
+            Vector3 table = new Vector3(8.1f, 0.767f, 2.9f);
+            m.Face(table);
+            yield return Wait(0.5f);
+            momPhone.SetParent(tableParent, true);
+            momPhone.SetPositionAndRotation(table, Quaternion.Euler(0, 90, 0));
+            var chat = MomPhoneChat.Create(table, Vector3.left);
+            yield return Wait(0.8f);
+            StartCoroutine(MomLeaves(m));
+            yield return Wait(2.5f);
+            yield return Think("Dejó el celular prendido.");
+            yield return UntilHint(() => Vector3.Distance(Flat(P.transform.position), Flat(table)) < 1.25f, "Acercate al celular de mamá, en la mesa del comedor.", 20f, 40f);
+            Objective.Clear();
+
+            // Luis no lo agarra: se inclina y lee unos segundos
+            PauseMenu.Blocked = true;
+            P.InputLocked = true;
+            Phone.ForceLower();
+            P.enabled = false;
+            var eye = P.playerCamera.transform;
+            Vector3 fromPos = eye.position, toPos = table + new Vector3(0.03f, 0.125f, 0);
+            Quaternion fromRot = eye.rotation, toRot = Quaternion.LookRotation(table - toPos, Vector3.left);
+            for (float t = 0; t < 2.2f; t += Time.deltaTime)
+            {
+                float k = Mathf.SmoothStep(0, 1, t / 2.2f);
+                eye.SetPositionAndRotation(Vector3.Lerp(fromPos, toPos, k), Quaternion.Slerp(fromRot, toRot, k));
+                yield return null;
+            }
+            eye.SetPositionAndRotation(toPos, toRot);
+            yield return Wait(5f);
+            chat.Typing(true);
+            yield return Wait(3f);
+            chat.Typing(false); // empezó a contestar y se arrepintió
+            yield return Wait(2.5f);
+            yield return fader.FadeTo(1f, 2.5f);
             yield return EndCards("Final alternativo", "");
+        }
+
+        static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0, v.z);
+
+        IEnumerator MomLeaves(Npc m)
+        {
+            yield return m.WalkTo(new Vector3(8.8f, 0, 4.4f));
+            yield return m.WalkTo(new Vector3(8.8f, 0, 9.8f));
+            yield return WalkAndHide(m, refs.livingStairsPoint.position);
+        }
+
+        /// <summary>Salta directo a la mañana del final alternativo (para probarla).</summary>
+        public void JumpToMorning()
+        {
+            phaseToken++;
+            StopAllCoroutines();
+            Subtitles.Clear();
+            Objective.Clear();
+            Setup(Checkpoint.CalmaFalsa);
+            endingStarted = true;
+            StartCoroutine(AlternativeEnding());
         }
 
         IEnumerator BadEnding()

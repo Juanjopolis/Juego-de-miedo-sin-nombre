@@ -199,9 +199,10 @@ namespace JuegoDeMiedo.EditorTools
                 D(Pajama, "Fabric030", new Color(0.55f, 0.62f, 0.9f), 0.2f, 0);
                 D(Backpack, "Fabric030", new Color(0.5f, 0.5f, 0.6f), 0.3f, 0);
                 D(Guitar, "Wood092", new Color(0.85f, 0.6f, 0.42f), 0.6f, 2, 0.5f, 1f);
-                // El espejo refleja la pieza, no los puntitos de las luces de relleno
-                Mirror.SetFloat("_SpecularHighlights", 0f);
-                Mirror.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+                // El espejo muestra lo que ve su cámara (MirrorView), apenas más apagado y verdoso que la pieza
+                Mirror.shader = Shader.Find("Universal Render Pipeline/Unlit");
+                Mirror.SetColor("_BaseColor", new Color(0.74f, 0.8f, 0.78f));
+                Mirror.SetFloat("_Cull", 0f);
                 // Las telas se ven de los dos lados
                 foreach (var cloth in new[] { Fabric, Sheet, Curtain, Towel, Clothes, Pajama, LampShade }) cloth.SetFloat("_Cull", 0f);
             }
@@ -720,7 +721,19 @@ namespace JuegoDeMiedo.EditorTools
                 Shape("Marco", mirror, new Vector3(-0.012f, 1.25f, s * 0.275f), Formas.Rounded(new Vector3(0.035f, 1.3f, 0.05f), 0.01f, 1.2f), m.DarkWood);
                 Shape("Marco", mirror, new Vector3(-0.012f, 1.25f + s * 0.625f, 0), Formas.Rounded(new Vector3(0.035f, 0.05f, 0.6f), 0.01f, 1.2f), m.DarkWood);
             }
-            Box("Vidrio", mirror, new Vector3(-0.017f, 1.25f, 0), new Vector3(0.005f, 1.2f, 0.5f), m.Mirror, false);
+            // El vidrio: un plano que mira a la pieza; lo que se ve lo dibuja MirrorView
+            var glassMesh = new Mesh { name = "Vidrio_Espejo" };
+            glassMesh.vertices = new[] { new Vector3(0, -0.6f, -0.25f), new Vector3(0, -0.6f, 0.25f), new Vector3(0, 0.6f, 0.25f), new Vector3(0, 0.6f, -0.25f) };
+            glassMesh.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };
+            glassMesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+            glassMesh.RecalculateNormals();
+            glassMesh.RecalculateBounds();
+            var glassGo = new GameObject("Vidrio");
+            glassGo.transform.SetParent(mirror, false);
+            glassGo.transform.localPosition = new Vector3(-0.02f, 1.25f, 0);
+            glassGo.AddComponent<MeshFilter>().sharedMesh = glassMesh;
+            glassGo.AddComponent<MeshRenderer>().sharedMaterial = m.Mirror;
+            glassGo.AddComponent<MirrorView>();
             var mirrorSpotGo = new GameObject("Lugar_Espejo");
             mirrorSpotGo.transform.SetParent(mirror, false);
             mirrorSpotGo.transform.localPosition = new Vector3(-0.1f, 1.25f, 0);
@@ -1130,7 +1143,7 @@ namespace JuegoDeMiedo.EditorTools
             var plate = Cyl("Plato", d, new Vector3(7.5f, 0.77f, 2.0f), 0.26f, 0.02f, m.White);
             r.plateHook = Hook("Llevar_Plato", plate.transform.position, new Vector3(0.4f, 0.2f, 0.4f), "Llevar el plato a la cocina", plate.transform);
             var momPhone = Box("Celular_Mama", d, new Vector3(7.9f, 0.77f, 2.9f), new Vector3(0.075f, 0.01f, 0.15f), m.Phone, false, false);
-            r.momPhoneHook = Hook("Celular_Mama_Hook", momPhone.transform.position, new Vector3(0.3f, 0.2f, 0.3f), "Agarrar el celular de mamá", momPhone.transform);
+            r.momPhoneHook = Hook("Celular_Mama_Hook", momPhone.transform.position, new Vector3(0.3f, 0.2f, 0.3f), "", momPhone.transform);
             momPhone.SetActive(false);
             r.dinnerSeat = Point("Asiento_Luis", new Vector3(7.5f, 0, 0.75f), 0, d);
             r.momDinnerSeat = Point("Asiento_Mama", new Vector3(7.5f, 0, 4.0f), 180, d);
@@ -1363,7 +1376,7 @@ namespace JuegoDeMiedo.EditorTools
         static void BuildRoomLights(CasaRefs r)
         {
             var g = Group("Rellenos");
-            var a = PointLight("Relleno_Luis", new Vector3(1.9f, UP + 1.4f, 2.3f), new Color(0.55f, 0.62f, 0.85f), 1.1f, 7f, false, g);
+            var a = PointLight("Relleno_Luis", new Vector3(1.9f, UP + 1.0f, 2.3f), new Color(0.55f, 0.62f, 0.85f), 1.1f, 7f, false, g);
             var b = PointLight("Relleno_Pasillo", new Vector3(5f, UP + 1.8f, 4.7f), new Color(0.55f, 0.6f, 0.82f), 0.5f, 7f, false, g);
             var c = PointLight("Relleno_Escalera", new Vector3(6.6f, 2.5f, 7.5f), new Color(0.55f, 0.6f, 0.82f), 0.4f, 5f, false, g);
             r.fillLights = new[] { a, b, c };

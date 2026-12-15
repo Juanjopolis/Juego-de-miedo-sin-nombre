@@ -53,7 +53,7 @@ namespace JuegoDeMiedo
             mainPage = UIKit.Rect("Principal", canvas.transform).gameObject;
             UIKit.Stretch((RectTransform)mainPage.transform);
 
-            var title = UIKit.Label(mainPage.transform, "No apagues la luz", 84, TextAnchor.MiddleLeft, UIKit.TextColor, FontStyle.Bold);
+            var title = UIKit.Label(mainPage.transform, "Cerrá los ojos", 84, TextAnchor.MiddleLeft, UIKit.TextColor, FontStyle.Bold);
             title.rectTransform.sizeDelta = new Vector2(1400, 120);
             title.rectTransform.anchoredPosition = new Vector2(-100, 330);
             var tag = UIKit.Label(mainPage.transform, "Una noche en la casa de Luis.  Jugalo con auriculares.", 30, TextAnchor.MiddleLeft, UIKit.DimText);

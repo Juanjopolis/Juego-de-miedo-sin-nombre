@@ -81,6 +81,7 @@ namespace JuegoDeMiedo
                 yield return new WaitForSeconds(6f);
                 var cam = Camera.main;
                 if (cam == null || R == null) continue;
+                foreach (var mirror in FindObjectsByType<MirrorView>()) mirror.RenderNow();
                 var rt = RenderTexture.GetTemporary(960, 540, 24, RenderTextureFormat.ARGB32);
                 var before = cam.targetTexture;
                 cam.targetTexture = rt;
@@ -106,6 +107,17 @@ namespace JuegoDeMiedo
             SceneManager.LoadScene("Casa");
             while ((R = FindAnyObjectByType<CasaRefs>()) == null) yield return null;
             Time.timeScale = speed;
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-manana") >= 0)
+            {
+                yield return new WaitForSeconds(3f);
+                FindAnyObjectByType<NightDirector>().JumpToMorning();
+                // Pararse frente al espejo para la foto, antes de bajar
+                while (Objective.Current != "Bajá a la cocina.") yield return null;
+                if (P.IsLying) P.GetUp();
+                P.Teleport(new Vector3(2.1f, 3f, 0.75f), 90f);
+                P.LookAtPoint(GameObject.Find("Vidrio").transform.position);
+                yield return new WaitForSeconds(7f);
+            }
             Subtitles.Shown += (who, line, think) => Log((think ? "   (piensa) " : "   ") + who + ": " + line);
 
             string last = null;
@@ -218,7 +230,16 @@ namespace JuegoDeMiedo
                 else yield return BedDown(true);
             }
             else if (S("Quedate acostado")) yield return null;
-            else if (S("Agarrá el celular de mamá")) yield return Use(R.momPhoneHook);
+            else if (S("Mamá se fue al comedor"))
+            {
+                yield return GoTo(new Vector3(5.7f, 0, 4.15f));
+                P.LookAtPoint(R.mariana.transform.position + Vector3.up * 1.3f);
+            }
+            else if (S("Acercate al celular de mamá"))
+            {
+                yield return GoTo(new Vector3(8.8f, 0, 4.5f));
+                yield return WalkStraight(new Vector3(8.8f, 0, 3.0f), 0.2f, 4f, false);
+            }
             else { Problem("no sé qué hacer con el cartel: " + obj); yield return new WaitForSeconds(5f); }
         }
 
