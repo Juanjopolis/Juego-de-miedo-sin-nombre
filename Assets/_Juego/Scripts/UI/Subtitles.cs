@@ -43,6 +43,9 @@ namespace JuegoDeMiedo
             }
         }
 
+        /// <summary>Avisa cada línea que aparece (lo usa el robot de prueba para anotar todo).</summary>
+        public static event System.Action<string, string, bool> Shown;
+
         public static float DurationFor(string line) => Mathf.Clamp(1.4f + line.Length * 0.055f, 2f, 9f);
 
         /// <summary>Alguien habla. Devuelve cuánto dura, para esperar con yield.</summary>
@@ -50,6 +53,7 @@ namespace JuegoDeMiedo
         {
             float d = duration > 0 ? duration : DurationFor(line);
             Instance.Enqueue(speaker, line, d, false);
+            Shown?.Invoke(speaker, line, false);
             return d;
         }
 
@@ -58,6 +62,7 @@ namespace JuegoDeMiedo
         {
             float d = duration > 0 ? duration : DurationFor(line);
             Instance.Enqueue("Luis", line, d, true);
+            Shown?.Invoke("Luis", line, true);
             return d;
         }
 

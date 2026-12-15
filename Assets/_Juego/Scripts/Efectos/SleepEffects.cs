@@ -78,7 +78,7 @@ namespace JuegoDeMiedo
         {
             if (PauseMenu.IsPaused) return;
             var kb = Keyboard.current;
-            bool holding = kb != null && kb.spaceKey.isPressed && Cursor.lockState == CursorLockMode.Locked;
+            bool holding = Inp.Held(Key.Space) && Inp.CursorOk;
 
             // Refregarse los ojos
             if (holding && targetBlur > 0.05f)

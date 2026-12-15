@@ -660,6 +660,9 @@ namespace JuegoDeMiedo.EditorTools
             clothesItem.holdOffset = new Vector3(0.2f, -0.32f, 0.45f);
             clothesItem.holdScale = new Vector3(0.7f, 0.7f, 0.7f);
             r.clothes = clothesItem;
+            // La ropa es chata: la zona para apuntarle es más grande que el bulto, así no hay que apuntar al milímetro
+            var clothesCol = clothes.GetComponent<BoxCollider>();
+            if (clothesCol != null) clothesCol.size = new Vector3(1.4f, 2.6f, 1.4f);
             r.clothesFloorPoint = Point("Ropa_Piso", P(0.9f, 0.06f, -0.7f), -40, g);
 
             // Repisa con la foto del abuelo
@@ -718,7 +721,7 @@ namespace JuegoDeMiedo.EditorTools
             // Luz de techo y llave
             var bulb = Box("Foco_Techo", g, new Vector3(1.8f, UP + CH - 0.06f, 2.0f), new Vector3(0.25f, 0.08f, 0.25f), m.Bulb, false);
             var roomLight = PointLight("Luz_Techo_Luis", new Vector3(1.8f, UP + CH - 0.3f, 2.0f), new Color(1f, 0.92f, 0.8f), 2.4f, 7f, true, g);
-            r.luisRoomSwitch = Switch("Llave_Luis", new Vector3(3.45f, UP + 1.3f, 4f - T / 2 - 0.02f), "tu pieza", new[] { roomLight }, new[] { bulb.GetComponent<Renderer>() });
+            r.luisRoomSwitch = Switch("Llave_Luis", new Vector3(2.1f, UP + 1.3f, 4f - T / 2 - 0.02f), "tu pieza", new[] { roomLight }, new[] { bulb.GetComponent<Renderer>() });
 
             // Recorrido de la figura que pasa por el pasillo (de este a oeste)
             r.doorwayRunPathA = Point("Figura_Desde", new Vector3(5.5f, UP, 4.75f), 270f, g);

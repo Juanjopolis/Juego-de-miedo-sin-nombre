@@ -63,6 +63,9 @@ namespace JuegoDeMiedo
 
         public static void Clear() => Set("");
 
+        /// <summary>El texto que se está mostrando ahora ("" si no hay nada).</summary>
+        public static string Current => instance != null ? instance.current ?? "" : "";
+
         /// <summary>Hace titilar el cartel para recordar qué hacer.</summary>
         public static void Pulse() => Instance.shownAt = Time.time;
 

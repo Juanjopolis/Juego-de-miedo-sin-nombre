@@ -19,12 +19,14 @@ namespace JuegoDeMiedo
         public Text promptText;
 
         Interactable current;
+        /// <summary>Lo que está mirando ahora (para el robot de prueba).</summary>
+        public static Interactable Current { get; private set; }
 
         void Update()
         {
             if (PauseMenu.IsPaused) return;
             current = player.InputLocked ? null : FindTarget();
-            var keyboard = Keyboard.current;
+            Current = current;
 
             string prompt = null;
             if (current != null) prompt = current.Prompt;
@@ -39,8 +41,8 @@ namespace JuegoDeMiedo
                 crosshair.color = new Color(1f, 1f, 1f, usable ? 0.9f : 0.45f);
             }
 
-            if (keyboard == null || player.InputLocked || Cursor.lockState != CursorLockMode.Locked) return;
-            if (!keyboard.eKey.wasPressedThisFrame) return;
+            if (player.InputLocked || !Inp.CursorOk) return;
+            if (!Inp.Down(Key.E)) return;
 
             if (current != null) current.Interact(player);
             else if (player.IsLying && player.CanGetUp) player.GetUp();

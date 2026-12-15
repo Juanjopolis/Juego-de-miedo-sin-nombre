@@ -75,11 +75,11 @@ namespace JuegoDeMiedo
         {
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
-            if (keyboard == null || mouse == null) return;
+            if (!Inp.Robot && (keyboard == null || mouse == null)) return;
             if (PauseMenu.IsPaused) return;
 
             Vector2 look = Vector2.zero;
-            if (!InputLocked && Cursor.lockState == CursorLockMode.Locked)
+            if (!Inp.Robot && !InputLocked && Cursor.lockState == CursorLockMode.Locked)
             {
                 look = mouse.delta.ReadValue() * GameSettings.MouseSensitivity;
                 if (GameSettings.InvertY) look.y = -look.y;
@@ -94,22 +94,23 @@ namespace JuegoDeMiedo
             transform.Rotate(0f, look.x, 0f);
             pitch = Mathf.Clamp(pitch - look.y, -maxPitch, maxPitch);
 
-            bool canMove = !InputLocked && !MovementLocked && Cursor.lockState == CursorLockMode.Locked;
-            bool crouching = canMove && (keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed);
+            bool canMove = !InputLocked && !MovementLocked && Inp.CursorOk;
+            bool crouching = canMove && (Inp.Held(Key.LeftCtrl) || Inp.Held(Key.RightCtrl));
             float targetEye = crouching ? crouchEyeHeight : standingEyeHeight;
             currentEyeHeight = Mathf.Lerp(currentEyeHeight, targetEye, Time.deltaTime * 8f);
 
             Vector2 move = Vector2.zero;
             if (canMove)
             {
-                if (keyboard.wKey.isPressed) move.y += 1f;
-                if (keyboard.sKey.isPressed) move.y -= 1f;
-                if (keyboard.dKey.isPressed) move.x += 1f;
-                if (keyboard.aKey.isPressed) move.x -= 1f;
+                if (Inp.Robot) move = Inp.Move;
+                if (Inp.Held(Key.W)) move.y += 1f;
+                if (Inp.Held(Key.S)) move.y -= 1f;
+                if (Inp.Held(Key.D)) move.x += 1f;
+                if (Inp.Held(Key.A)) move.x -= 1f;
                 move = Vector2.ClampMagnitude(move, 1f);
             }
 
-            float speed = crouching ? crouchSpeed : (keyboard.leftShiftKey.isPressed ? fastSpeed : walkSpeed);
+            float speed = crouching ? crouchSpeed : (Inp.Held(Key.LeftShift) ? fastSpeed : walkSpeed);
             Vector3 horizontal = (transform.right * move.x + transform.forward * move.y) * speed;
 
             if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -1f;
@@ -145,6 +146,23 @@ namespace JuegoDeMiedo
             if (shakeAmount <= 0.0001f) return Vector3.zero;
             shakeAmount = Mathf.MoveTowards(shakeAmount, 0f, Time.deltaTime * 0.15f);
             return Random.insideUnitSphere * shakeAmount;
+        }
+
+        /// <summary>Apunta la cámara a un punto de golpe (lo usa el robot de prueba).</summary>
+        public void LookAtPoint(Vector3 worldPoint)
+        {
+            Vector3 dir = worldPoint - playerCamera.transform.position;
+            if (IsLying)
+            {
+                Vector3 local = Quaternion.Inverse(CurrentBed.headPoint.rotation) * dir;
+                lyingYaw = Mathf.Clamp(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg, -85f, 85f);
+                lyingPitch = Mathf.Clamp(-Mathf.Atan2(local.y, new Vector2(local.x, local.z).magnitude) * Mathf.Rad2Deg, -80f, 35f);
+                return;
+            }
+            Vector3 flat = new Vector3(dir.x, 0, dir.z);
+            if (flat.sqrMagnitude > 0.0001f) transform.rotation = Quaternion.LookRotation(flat);
+            pitch = Mathf.Clamp(-Mathf.Atan2(dir.y, flat.magnitude) * Mathf.Rad2Deg, -maxPitch, maxPitch);
+            playerCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
 
         public void AddShake(float amount) => shakeAmount = Mathf.Max(shakeAmount, amount);

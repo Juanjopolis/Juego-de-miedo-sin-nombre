@@ -188,6 +188,13 @@ namespace JuegoDeMiedo
 
         public void SetBattery(float pct) => battery = pct;
 
+        /// <summary>Lo levanta o lo baja desde la historia (por ejemplo, para mirar la hora).</summary>
+        public void ShowBriefly(bool raised)
+        {
+            if (raised) ShowPage(Page.Bloqueo);
+            SetRaised(raised);
+        }
+
         public void ForceLower()
         {
             SetRaised(false);
@@ -205,15 +212,15 @@ namespace JuegoDeMiedo
         {
             if (PauseMenu.IsPaused) return;
             var keyboard = Keyboard.current;
-            bool canUse = keyboard != null && Cursor.lockState == CursorLockMode.Locked && (player == null || !player.InputLocked);
+            bool canUse = (Inp.Robot || keyboard != null) && Inp.CursorOk && (player == null || !player.InputLocked);
             if (canUse)
             {
-                if (keyboard.tabKey.wasPressedThisFrame)
+                if (Inp.Down(Key.Tab))
                 {
                     if (!HasPhone && !IsRaised) Subtitles.Think(NoPhoneThought);
                     else SetRaised(!IsRaised);
                 }
-                if (keyboard.fKey.wasPressedThisFrame && HasPhone)
+                if (Inp.Down(Key.F) && HasPhone)
                 {
                     if (!IsRaised) SetRaised(true);
                     if (battery > 0f)
@@ -245,15 +252,15 @@ namespace JuegoDeMiedo
         {
             if (AbuChoicePending && CurrentPage == Page.ChatAbu)
             {
-                if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) { AbuChoicePending = false; AbuAudioChoice?.Invoke(true); return; }
-                if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) { AbuChoicePending = false; AbuAudioChoice?.Invoke(false); return; }
-                if (kb.backspaceKey.wasPressedThisFrame) ShowPage(Page.Bloqueo);
+                if (Inp.Down(Key.Digit1) || Inp.Down(Key.Numpad1)) { AbuChoicePending = false; AbuAudioChoice?.Invoke(true); return; }
+                if (Inp.Down(Key.Digit2) || Inp.Down(Key.Numpad2)) { AbuChoicePending = false; AbuAudioChoice?.Invoke(false); return; }
+                if (Inp.Down(Key.Backspace)) ShowPage(Page.Bloqueo);
                 return;
             }
-            if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) ShowPage(Page.ChatTiago);
-            if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) ShowPage(Page.ChatAbu);
-            if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) ShowPage(Page.Videos);
-            if (kb.backspaceKey.wasPressedThisFrame) ShowPage(Page.Bloqueo);
+            if (Inp.Down(Key.Digit1) || Inp.Down(Key.Numpad1)) ShowPage(Page.ChatTiago);
+            if (Inp.Down(Key.Digit2) || Inp.Down(Key.Numpad2)) ShowPage(Page.ChatAbu);
+            if (Inp.Down(Key.Digit3) || Inp.Down(Key.Numpad3)) ShowPage(Page.Videos);
+            if (Inp.Down(Key.Backspace)) ShowPage(Page.Bloqueo);
         }
 
         void SetRaised(bool raised)
