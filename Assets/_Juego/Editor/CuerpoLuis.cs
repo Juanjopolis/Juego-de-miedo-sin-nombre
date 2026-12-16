@@ -123,9 +123,9 @@ namespace JuegoDeMiedo.EditorTools
 
         public static void Build(CasaRefs refs)
         {
-            var hoodie = Mat("Buzo_Luis", Color.white, 0.05f);
+            var hoodie = Mat("Buzo_Luis", new Color(2f, 2f, 2.1f), 0.05f);
             ModelosReales.Dress(hoodie, "Fabric061", new Color(0.36f, 0.4f, 0.47f), 0.6f, 0.3f);
-            var pajama = Mat("Pijama_Espejo", Color.white, 0.05f);
+            var pajama = Mat("Pijama_Espejo", new Color(1.5f, 1.5f, 1.5f), 0.05f);
             ModelosReales.Dress(pajama, "Fabric030", new Color(0.55f, 0.62f, 0.9f), 0.6f, 0.3f);
             var skin = Mat("Piel_Luis", new Color(0.7f, 0.5f, 0.4f), 0.32f);
             var hair = Mat("Pelo_Luis", new Color(0.075f, 0.047f, 0.032f), 0.28f);

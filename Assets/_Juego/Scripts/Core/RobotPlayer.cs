@@ -102,6 +102,7 @@ namespace JuegoDeMiedo
             int from = Array.IndexOf(cmd, "-desde");
             if (from >= 0 && from + 1 < cmd.Length && Enum.TryParse(cmd[from + 1], out Checkpoint start)) GameState.Current.checkpoint = (int)start;
             if (Array.IndexOf(cmd, "-espejo") >= 0) GameState.Current.checkpoint = (int)Checkpoint.Rituales;
+            GameState.PendingLoad = GameState.Current.checkpoint > 0;
             SceneManager.LoadScene("Casa");
             while ((R = FindAnyObjectByType<CasaRefs>()) == null) yield return null;
             Time.timeScale = speed;
@@ -200,9 +201,38 @@ namespace JuegoDeMiedo
                         foreach (var c in tex.GetPixels()) sum += c.grayscale;
                         sum /= 16 * 32;
                         min = Mathf.Min(min, sum); max = Mathf.Max(max, sum);
-                        if (sum < 0.004f) { black++; if (black < 8) Log($"{glass} oscuro en ({x:F2}, {z:F2}): {sum:F5}"); }
+                        if (sum < 0.006f) { black++; if (black < 8) Log($"{glass} oscuro en ({x:F2}, {z:F2}): {sum:F5}"); }
                         if (n++ % 20 == 0) Snapshot(System.IO.Path.Combine(dir, $"{n:000}_{x:F1}_{z:F1}.png"));
                     }
+            }
+            // Y que se vea Luis: parado justo enfrente, la imagen con y sin su cuerpo tiene que ser distinta
+            var body = FindAnyObjectByType<MirrorBody>(FindObjectsInactive.Include);
+            foreach (var glass in new[] { "Vidrio", "Espejo_Bano_Vidrio" })
+            {
+                var view = GameObject.Find(glass).GetComponent<MirrorView>();
+                var at = view.transform.position - view.transform.right * 1.1f;
+                P.Teleport(new Vector3(at.x, 3.02f, at.z), 90f);
+                P.LookAtPoint(view.transform.position);
+                yield return new WaitForSeconds(0.5f);
+                float Bright()
+                {
+                    view.RenderNow();
+                    Graphics.Blit(view.Picture, small);
+                    RenderTexture.active = small;
+                    tex.ReadPixels(new Rect(0, 0, 16, 32), 0, 0);
+                    RenderTexture.active = null;
+                    float sum = 0;
+                    for (int y = 12; y < 28; y++) for (int x = 5; x < 11; x++) sum += tex.GetPixel(x, y).grayscale;
+                    return sum / 96f;
+                }
+                float with = Bright();
+                Snapshot(System.IO.Path.Combine(dir, "luis_" + glass + ".png"));
+                var parts = body.GetComponentsInChildren<Renderer>();
+                foreach (var r in parts) r.forceRenderingOff = true;
+                float without = Bright();
+                foreach (var r in parts) r.forceRenderingOff = false;
+                Log($"Luis en {glass}: con {with:F3}, sin {without:F3}. Partes {parts.Length}, activo {body.isActiveAndEnabled}, en {body.transform.position}, Luis en {P.transform.position}, acostado {P.IsLying}, sentado {P.Seated}");
+                if (Mathf.Abs(with - without) < 0.01f) Problem("Luis no se ve en " + glass);
             }
             Log($"Espejo: {n} lugares, negros {black}, brillo de {min:F4} a {max:F4}");
             if (black > 0 || n < 60) Problem("el espejo se pone negro");

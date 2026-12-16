@@ -73,6 +73,12 @@ namespace JuegoDeMiedo.EditorTools
             At("t_4_mama_comoda", new Vector3(7.9f, 4.5f, 1.8f), new Vector3(12, 240, 0));
             At("t_5_pasillo_oeste", new Vector3(5.6f, 4.6f, 4.75f), new Vector3(8, 270, 0));
             At("t_6_pasillo_este", new Vector3(1.2f, 4.6f, 4.75f), new Vector3(8, 90, 0));
+            At("u_1_afuera_puerta", new Vector3(7.5f, 1.6f, 11.4f), new Vector3(4, 0, 0));
+            At("u_2_afuera_izquierda", new Vector3(7.5f, 1.6f, 12.2f), new Vector3(2, 325, 0));
+            At("u_3_ventana_comedor", new Vector3(7.6f, 1.6f, 0.35f), new Vector3(4, 180, 0));
+            At("u_4_ventana_cocina", new Vector3(0.75f, 1.6f, 2.7f), new Vector3(2, 270, 0));
+            At("u_5_ventana_luis", new Vector3(0.5f, 4.6f, 2.0f), new Vector3(8, 285, 0));
+            At("u_6_fachada", new Vector3(5f, 1.7f, 23f), new Vector3(-4, 180, 0));
             At("luis_b_lampara", new Vector3(1.2f, 4.9f, 2.5f), new Vector3(-20, 130, 0));
             // Como se ve de noche: sólo la lamparita, o sólo la luna
             var off = new System.Collections.Generic.List<Light>();

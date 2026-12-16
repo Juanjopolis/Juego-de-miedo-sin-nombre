@@ -90,7 +90,12 @@ namespace JuegoDeMiedo
 
         public void RenderNow()
         {
-            if (cam != null && Drawn) cam.Render();
+            if (cam == null || !Drawn) return;
+            // El vidrio no se tiene que ver a sí mismo: tapaba la imagen con la del cuadro anterior,
+            // cada vez más oscura, hasta quedar negro
+            glass.forceRenderingOff = true;
+            cam.Render();
+            glass.forceRenderingOff = false;
         }
 
         void HideHand()

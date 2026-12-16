@@ -1165,7 +1165,16 @@ namespace JuegoDeMiedo.EditorTools
             Shape("Rama_2", tree, Vector3.zero, Formas.Branch(new Vector3(0f, 4.4f, 0f), new Vector3(0.9f, 5.4f, 0.9f), new Vector3(2.2f, 6.3f, 1.5f), 0.09f, 0.02f), m.Bark);
             Shape("Rama_3", tree, Vector3.zero, Formas.Branch(new Vector3(0f, 4.9f, 0f), new Vector3(0.8f, 6.1f, -0.9f), new Vector3(1.8f, 7.1f, -1.8f), 0.08f, 0.02f), m.Bark);
             r.windowBranch = FiguraVentana.Branch(o, m.Bark, m.Leaves);
-            var copa = Sphere("Copa", tree, new Vector3(0.4f, 7.4f, 0f), new Vector3(4f, 3f, 4f), m.Leaves);
+            for (int k = 0; k < 2; k++)
+                Shape("Copa", tree, new Vector3(0.2f, 7.2f, 0f), Leaves(2600, 5 + k, r =>
+                {
+                    // Varios montones de hojas, no una pelota
+                    int b = r.Next(9);
+                    var c = new Vector3(Mathf.Sin(b * 2.4f) * 1.5f, (b % 3) * 0.8f - 0.5f, Mathf.Cos(b * 2.4f) * 1.5f);
+                    var d = new Vector3((float)r.NextDouble() * 2 - 1, (float)r.NextDouble() * 2 - 1, (float)r.NextDouble() * 2 - 1);
+                    return c + d.normalized * Mathf.Sqrt((float)r.NextDouble()) * 1.15f;
+                }, 0.17f), m.Leaves);
+            BuildNeighbourhood(o);
 
             // "Alguien asomado a la ventana": media cabeza y los deditos contra el vidrio. Está justo donde después se ve la rama
             r.windowHangingFigure = FiguraVentana.Figure(o);
