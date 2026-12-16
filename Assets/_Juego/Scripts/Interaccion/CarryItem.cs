@@ -22,15 +22,27 @@ namespace JuegoDeMiedo
         public bool Locked { get; set; }
 
         Vector3 worldScale;
+        float restUntil;
 
-        void Awake() => worldScale = transform.localScale;
+        void Awake()
+        {
+            worldScale = transform.localScale;
+            // Tirado en el piso no le frena el paso a Luis (el puntito lo ve igual)
+            foreach (var c in GetComponentsInChildren<Collider>(true))
+            {
+                if (c is MeshCollider mesh) mesh.convex = true;
+                c.isTrigger = true;
+            }
+        }
 
         public override string Prompt => "Agarrar " + displayName;
 
         public override bool CanInteract(PlayerController player)
         {
             var carry = player.GetComponent<PlayerCarry>();
-            return !Locked && carry != null && carry.Held != this;
+            // Lo que ya está puesto en su lugar se queda ahí, y lo recién soltado no se vuelve a agarrar
+            // con un E de más
+            return !Locked && PlacedAt == null && Time.time >= restUntil && carry != null && carry.Held != this;
         }
 
         public override void Interact(PlayerController player)
@@ -53,6 +65,7 @@ namespace JuegoDeMiedo
 
         public void PlaceAt(Vector3 position, Quaternion rotation)
         {
+            restUntil = Time.time + 1f;
             transform.SetParent(null, true);
             transform.SetPositionAndRotation(position, rotation);
             transform.localScale = worldScale;

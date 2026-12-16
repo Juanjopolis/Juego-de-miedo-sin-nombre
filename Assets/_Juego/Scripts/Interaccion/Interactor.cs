@@ -22,7 +22,7 @@ namespace JuegoDeMiedo
         public float cooldown = 0.45f;
 
         Interactable current;
-        float readyAt;
+        float readyAt, burstEnd;
         /// <summary>Lo que está mirando ahora (para el robot de prueba).</summary>
         public static Interactable Current { get; private set; }
 
@@ -48,12 +48,19 @@ namespace JuegoDeMiedo
             }
 
             if (player.InputLocked || blind || !Inp.CursorOk) return;
-            if (!Inp.Down(Key.E) || Time.time < readyAt) return;
+            if (!Inp.Down(Key.E)) return;
+            if (Time.time < readyAt)
+            {
+                // Una ráfaga de E (los nervios) cuenta como un solo toque, hasta un segundo y pico
+                readyAt = Mathf.Min(Time.time + cooldown, burstEnd);
+                return;
+            }
 
             if (current != null) current.Interact(player);
             else if (player.IsLying && player.CanGetUp) player.GetUp();
             else return;
             readyAt = Time.time + cooldown;
+            burstEnd = Time.time + 1.2f;
         }
 
         Interactable FindTarget()
