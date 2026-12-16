@@ -56,7 +56,14 @@ namespace JuegoDeMiedo
 
         /// <summary>Elección del audio de Abu: true = reproducir.</summary>
         public event Action<bool> AbuAudioChoice;
-        public bool AbuChoicePending { get; set; }
+        public bool AbuChoicePending
+        {
+            get => abuPending;
+            set { abuPending = value; pageSince = Time.time; }
+        }
+        bool abuPending;
+        float pageSince; // cuándo se abrió la página: un doble toque de "2" no tiene que elegir "no reproducir"
+        bool ChoiceReady => Time.time - pageSince > 1.2f;
 
         PlayerController player;
         float blend;
@@ -155,6 +162,7 @@ namespace JuegoDeMiedo
 
         void ShowPage(Page p)
         {
+            if (p != CurrentPage) pageSince = Time.time;
             CurrentPage = p;
             if (lockPage == null) return;
             lockPage.gameObject.SetActive(p == Page.Bloqueo);
@@ -226,7 +234,7 @@ namespace JuegoDeMiedo
             {
                 if (Inp.Down(Key.Tab))
                 {
-                    if (!HasPhone && !IsRaised) Subtitles.Think(NoPhoneThought);
+                    if (!HasPhone && !IsRaised) Subtitles.Comment(NoPhoneThought);
                     else SetRaised(!IsRaised);
                 }
                 if (Inp.Down(Key.F) && HasPhone)
@@ -261,6 +269,7 @@ namespace JuegoDeMiedo
         {
             if (AbuChoicePending && CurrentPage == Page.ChatAbu)
             {
+                if (!ChoiceReady) return;
                 if (Inp.Down(Key.Digit1) || Inp.Down(Key.Numpad1)) { AbuChoicePending = false; AbuAudioChoice?.Invoke(true); return; }
                 if (Inp.Down(Key.Digit2) || Inp.Down(Key.Numpad2)) { AbuChoicePending = false; AbuAudioChoice?.Invoke(false); return; }
                 if (Inp.Down(Key.Backspace)) ShowPage(Page.Bloqueo);
@@ -336,7 +345,7 @@ namespace JuegoDeMiedo
                         sb.Append(text).Append("\n\n");
                     }
                     chatBody.text = sb.ToString();
-                    footer.text = isAbu && AbuChoicePending
+                    footer.text = isAbu && AbuChoicePending && ChoiceReady
                         ? "<color=#ffd79f>1 Reproducir    2 No reproducir</color>"
                         : "Retroceso: volver";
                     footer.supportRichText = true;

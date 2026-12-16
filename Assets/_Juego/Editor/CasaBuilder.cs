@@ -19,7 +19,7 @@ namespace JuegoDeMiedo.EditorTools
     ///   Planta alta (y 3): pieza de Luis x0-3.6 z0-4 · baño x3.6-5.6 · pieza de mamá x5.6-10 (baño en suite)
     ///                      · pasillo x0-10 z4-5.4.
     /// </summary>
-    public static class CasaBuilder
+    public static partial class CasaBuilder
     {
         const string Root = "Assets/_Juego";
         const string CasaPath = Root + "/Escenas/Casa.unity";
@@ -87,6 +87,7 @@ namespace JuegoDeMiedo.EditorTools
             AssetDatabase.Refresh();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             m = new Mats();
+            FurnitureMats();
             SetupLighting();
 
             world = new GameObject("Casa").transform;
@@ -106,6 +107,7 @@ namespace JuegoDeMiedo.EditorTools
 
             var ui = BuildUI();
             BuildPlayer(refs, ui);
+            CuerpoLuis.Build(refs);
 
             refs.clock = systems.AddComponent<NightClock>();
             refs.clock.startHour = 22;
@@ -198,6 +200,9 @@ namespace JuegoDeMiedo.EditorTools
                 D(Clothes, "Fabric061", new Color(0.4f, 0.52f, 0.42f), 0.3f, 0);
                 D(Pajama, "Fabric030", new Color(0.55f, 0.62f, 0.9f), 0.2f, 0);
                 D(Backpack, "Fabric030", new Color(0.5f, 0.5f, 0.6f), 0.3f, 0);
+                D(Grass, "Grass003", new Color(0.42f, 0.5f, 0.42f), 2.5f, 0, 1f, 0.5f);
+                D(Bark, "Bark012", new Color(0.75f, 0.7f, 0.66f), 0.8f, 0, 1f, 0.6f);
+                D(Tile, "Tiles139", new Color(0.86f, 0.8f, 0.72f), 1.8f, 0);
                 D(Guitar, "Wood092", new Color(0.85f, 0.6f, 0.42f), 0.6f, 2, 0.5f, 1f);
                 // El espejo muestra lo que ve su cámara (MirrorView), apenas más apagado y verdoso que la pieza
                 Mirror.shader = Shader.Find("Universal Render Pipeline/Unlit");
@@ -252,6 +257,9 @@ namespace JuegoDeMiedo.EditorTools
                 return mat;
             }
         }
+
+        /// <summary>Para los otros archivos que arman piezas de la casa.</summary>
+        internal static Material MakeMat(string name, Color color, float smoothness) => Mats.Make(name, color, smoothness);
 
         // ---------- Helpers ----------
 
@@ -392,6 +400,25 @@ namespace JuegoDeMiedo.EditorTools
             return door;
         }
 
+        /// <summary>Hoja de ventana con vidrio: "dir" dice para qué lado del eje Z crece desde la bisagra. Se abre para adentro.</summary>
+        static Door Sash(string name, Transform parent, Vector3 hinge, float width, float height, float dir)
+        {
+            var pivot = Group(name, parent);
+            pivot.position = hinge;
+            const float f = 0.032f;
+            Vector3 C(float y, float z) => new Vector3(0, y, z * dir);
+            Box("Liston", pivot, C(f / 2, width / 2), new Vector3(0.03f, f, width), m.Wood, false, false);
+            Box("Liston", pivot, C(height - f / 2, width / 2), new Vector3(0.03f, f, width), m.Wood, false, false);
+            Box("Liston", pivot, C(height / 2, f / 2), new Vector3(0.03f, height, f), m.Wood, false, false);
+            Box("Liston", pivot, C(height / 2, width - f / 2), new Vector3(0.03f, height, f), m.Wood, false, false);
+            var g = Box("Vidrio_Hoja", pivot, C(height / 2, width / 2), new Vector3(0.004f, height - f, width - f), ModelosReales.Glass(), false, false);
+            g.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            var d = pivot.gameObject.AddComponent<Door>();
+            d.openAngle = 100f * dir;
+            d.speed = 160f;
+            return d;
+        }
+
         static InteractableHook Hook(string name, Vector3 center, Vector3 size, string prompt, Transform parent = null)
         {
             var go = new GameObject(name);
@@ -523,6 +550,7 @@ namespace JuegoDeMiedo.EditorTools
             WallX("Pared_Norte_PB", 11 + T / 2, -T, 10 + T, 0, CH, m.Wall, new Hole(7.0f, 8.0f, 0, 2.1f), new Hole(2.0f, 3.6f, 0.9f, 2.1f));
             WallZ("Pared_Este_PB", 10 + T / 2, 0, 11, 0, CH, m.Wall, new Hole(1.5f, 3.3f, 0.9f, 2.1f));
             WallX("Pared_Cocina_Living", 5, 0, 6, 0, CH, m.Wall, new Hole(1.0f, 2.2f, 0, 2.1f));
+            WallX("Pared_Comedor_Escalera", 5, 6, 7.2f, 0, CH, m.Wall);
             WallX("Pared_Comedor_Living", 5, 7.2f, 10, 0, CH, m.Wall, new Hole(8.0f, 9.6f, 0, 2.2f));
             WallZ("Pared_Cocina_Comedor", 5, 0, 5, 0, CH, m.Wall, new Hole(3.6f, 4.7f, 0, 2.1f));
 
@@ -569,8 +597,7 @@ namespace JuegoDeMiedo.EditorTools
                 float zNear = 9.0f - i * run / n;
                 Block("Escalon_" + i, g, new Vector3(6, 0, zFar), new Vector3(7.2f, top, zNear), m.Wood, false);
             }
-            // Baranda arriba
-            Block("Baranda", g, new Vector3(5.9f, UP, 5.4f), new Vector3(6.0f, UP + 0.95f, 5.5f), m.DarkWood);
+            StairRail(g);
         }
 
         // ---------- Pieza de Luis (x0-3.6, z0-4, planta alta) ----------
@@ -587,6 +614,9 @@ namespace JuegoDeMiedo.EditorTools
             Block("Marco_Arriba", win, new Vector3(-T, UP + 2.06f, 1.8f), new Vector3(0.02f, UP + 2.1f, 3.0f), m.Wood, false);
             Block("Marco_Medio", win, new Vector3(-0.08f, UP + 0.9f, 2.38f), new Vector3(0.0f, UP + 2.1f, 2.42f), m.Wood, false);
             Block("Barral", win, new Vector3(0.06f, UP + 2.28f, 1.6f), new Vector3(0.09f, UP + 2.31f, 3.4f), m.Metal, false);
+            // Dos hojas con vidrio; la del lado de la cama (sur) es la que se abre
+            r.luisSash = Sash("Hoja_Sur", win, new Vector3(-0.045f, UP + 0.94f, 1.8f), 0.58f, 1.12f, 1f);
+            Sash("Hoja_Norte", win, new Vector3(-0.045f, UP + 0.94f, 3.0f), 0.58f, 1.12f, -1f);
             r.luisWindow = Hook("Ventana_Luis", new Vector3(0.12f, UP + 1.5f, 2.4f), new Vector3(0.2f, 1.2f, 1.2f), "Abrir la ventana", win);
             r.luisWindowOutside = Point("Afuera_Ventana_Luis", new Vector3(-0.7f, UP + 0.9f, 2.4f), 90f, win);
 
@@ -598,8 +628,8 @@ namespace JuegoDeMiedo.EditorTools
             curtain.cloth = cloth;
             curtain.openLocalPos = new Vector3(-0.02f, 1.25f, 0.85f);
             curtain.openLocalScale = new Vector3(0.12f, 2.2f, 0.35f);
-            curtain.closedLocalPos = new Vector3(-0.02f, 1.25f, 0.3f);   // deja una rendija del lado sur (z 1.8-2.1)
-            curtain.closedLocalScale = new Vector3(0.1f, 2.2f, 1.25f);
+            curtain.closedLocalPos = new Vector3(-0.02f, 1.25f, 0.35f);   // deja una rendija del lado sur (z 1.8-2.16)
+            curtain.closedLocalScale = new Vector3(0.1f, 2.2f, 1.18f);
             curtain.isClosed = false;
             r.curtain = curtain;
 
@@ -755,7 +785,9 @@ namespace JuegoDeMiedo.EditorTools
             var towelItem = towel.AddComponent<CarryItem>();
             towelItem.itemId = "toalla";
             towelItem.displayName = "la toalla";
-            towelItem.holdOffset = new Vector3(0.25f, -0.3f, 0.5f);
+            towelItem.holdOffset = new Vector3(-0.25f, -0.3f, 0.5f);
+            towelItem.floorEuler = new Vector3(0, 20, 90);
+            towelItem.floorLift = 0.02f;
             towelItem.holdEuler = new Vector3(0, 0, 70);
             towelItem.holdScale = new Vector3(1f, 0.5f, 0.6f);
             r.towel = towelItem;
@@ -768,7 +800,8 @@ namespace JuegoDeMiedo.EditorTools
             var clothesItem = clothes.AddComponent<CarryItem>();
             clothesItem.itemId = "ropa";
             clothesItem.displayName = "la ropa";
-            clothesItem.holdOffset = new Vector3(0.2f, -0.32f, 0.45f);
+            clothesItem.holdOffset = new Vector3(-0.2f, -0.32f, 0.45f);
+            clothesItem.floorLift = 0.06f;
             clothesItem.holdScale = new Vector3(0.7f, 0.7f, 0.7f);
             r.clothes = clothesItem;
             // La ropa es chata: la zona para apuntarle es más grande que el bulto, así no hay que apuntar al milímetro
@@ -804,30 +837,7 @@ namespace JuegoDeMiedo.EditorTools
             ModelosReales.Remove(ball, n => !n.EndsWith("LOD0"));
 
             // Guitarra y mochila
-            var guitar = Group("Guitarra", g);
-            guitar.position = P(1.8f - 0.15f, 0, -1.55f);
-            guitar.rotation = Quaternion.Euler(0f, 0f, 12f);
-            var outline = new List<Vector2>();
-            var halfW = new AnimationCurve(new Keyframe(0f, 0.0f, 3f, 3f), new Keyframe(0.03f, 0.1f, 2f, 2f), new Keyframe(0.14f, 0.185f, 0, 0), new Keyframe(0.285f, 0.12f, 0, 0),
-                new Keyframe(0.39f, 0.142f, 0, 0), new Keyframe(0.465f, 0.08f, -2f, -2f), new Keyframe(0.485f, 0f, -5f, -5f));
-            for (int i = 0; i <= 40; i++)
-            {
-                float y = 0.485f * (0.5f - 0.5f * Mathf.Cos(i / 40f * Mathf.PI));
-                outline.Add(new Vector2(Mathf.Max(0.001f, halfW.Evaluate(y)), y));
-            }
-            for (int i = 39; i >= 1; i--) outline.Add(new Vector2(-outline[i].x, outline[i].y));
-            Shape("Caja", guitar, Vector3.zero, Formas.Extrude(outline, new Vector2(0, 0.24f), 0.095f, 0.6f), m.Guitar);
-            var hole = Cyl("Boca", guitar, new Vector3(-0.0478f, 0.31f, 0), 0.09f, 0.002f, m.Black);
-            hole.transform.localRotation = Quaternion.Euler(0, 0, 90);
-            Shape("Puente", guitar, new Vector3(-0.052f, 0.14f, 0), Formas.Rounded(new Vector3(0.012f, 0.025f, 0.17f), 0.004f), m.DarkWood);
-            Shape("Mastil", guitar, new Vector3(-0.046f, 0.68f, 0), Formas.Rounded(new Vector3(0.026f, 0.66f, 0.052f), 0.01f, 1.2f), m.DarkWood);
-            Shape("Clavijero", guitar, new Vector3(-0.04f, 1.07f, 0), Formas.Rounded(new Vector3(0.02f, 0.18f, 0.075f), 0.006f, 1.2f), m.DarkWood);
-            for (int i = 0; i < 6; i++)
-            {
-                Shape("Cuerda", guitar, new Vector3(-0.0625f, 0.58f, -0.02f + i * 0.008f), Formas.Rounded(new Vector3(0.0012f, 0.88f, 0.0012f), 0.0005f, 1f, 1), m.Metal);
-                Shape("Clavija", guitar, new Vector3(-0.04f, 1.02f + (i % 3) * 0.05f, i < 3 ? -0.05f : 0.05f), Formas.Rounded(new Vector3(0.012f, 0.016f, 0.028f), 0.005f), m.Metal);
-            }
-            Solid(guitar, new Vector3(0, 0.3f, 0), new Vector3(0.1f, 0.6f, 0.36f));
+            BuildGuitar(g, new Vector3(3.08f, UP, 0.42f));
 
             var pack = Group("Mochila", g);
             pack.position = P(-0.2f, 0, 0.95f);
@@ -1005,9 +1015,9 @@ namespace JuegoDeMiedo.EditorTools
             r.momBathDoor = MakeDoor("Puerta_Suite", new Vector3(9.2f, UP, 1.78f), 0.8f, 1f, 0f);
 
             // Pasillo
-            var hallBulb = Box("Foco_Pasillo", g, new Vector3(5f, UP + CH - 0.06f, 4.7f), new Vector3(0.2f, 0.08f, 0.2f), m.Bulb, false);
+            Plafon("Foco_Pasillo", g, new Vector3(5f, UP + CH, 4.7f), out var hallBulb);
             var hallLight = PointLight("Luz_Pasillo", new Vector3(5f, UP + CH - 0.3f, 4.7f), new Color(1f, 0.9f, 0.75f), 2.5f, 7f, true, g);
-            r.hallSwitch = Switch("Llave_Pasillo", new Vector3(3.45f, UP + 1.3f, 4f + T / 2 + 0.02f), "el pasillo", new[] { hallLight }, new[] { hallBulb.GetComponent<Renderer>() });
+            r.hallSwitch = Switch("Llave_Pasillo", new Vector3(3.45f, UP + 1.3f, 4f + T / 2 + 0.02f), "el pasillo", new[] { hallLight }, new[] { hallBulb });
             r.momDoorKnock = Hook("Tocar_Puerta_Mama", new Vector3(9.4f, UP + 1.1f, 4.2f), new Vector3(0.9f, 1.6f, 0.3f), "Tocar la puerta de mamá", g);
             r.stairsTopPoint = Point("Arriba_Escalera", new Vector3(6.6f, UP, 4.9f), 0, g);
 
@@ -1019,42 +1029,9 @@ namespace JuegoDeMiedo.EditorTools
             sil.gameObject.SetActive(false);
             r.hallSilhouette = sil.gameObject;
 
-            // Baño compartido
-            var bath = Group("Bano", g);
-            Block("Inodoro", bath, new Vector3(4.6f, UP, 0.1f), new Vector3(5.0f, UP + 0.45f, 0.7f), m.White);
-            Block("Bacha", bath, new Vector3(3.75f, UP + 0.8f, 1.5f), new Vector3(4.2f, UP + 0.9f, 2.1f), m.White);
-            Block("Ducha_Plato", bath, new Vector3(3.7f, UP, 2.7f), new Vector3(4.6f, UP + 0.05f, 3.9f), m.White);
-            Block("Ducha_Vidrio", bath, new Vector3(4.6f, UP, 2.7f), new Vector3(4.63f, UP + 2.0f, 3.9f), m.Metal, false);
-            PointLight("Relleno_Bano", new Vector3(4.6f, UP + 2.0f, 2f), new Color(0.6f, 0.65f, 0.8f), 0.4f, 4f, false, bath);
-
-            // Pieza de mamá
-            var mom = Group("Pieza_Mama", g);
-            Block("Cama_Base", mom, new Vector3(5.6f, UP, 1.85f), new Vector3(7.6f, UP + 0.45f, 3.45f), m.DarkWood);
-            Block("Cama_Colchon", mom, new Vector3(5.65f, UP + 0.45f, 1.9f), new Vector3(7.55f, UP + 0.62f, 3.4f), m.Sheet);
-            Block("Cama_Frazada", mom, new Vector3(6.2f, UP + 0.62f, 1.88f), new Vector3(7.58f, UP + 0.66f, 3.42f), m.Curtain);
-            Block("Cama_Respaldo", mom, new Vector3(5.6f, UP, 1.85f), new Vector3(5.68f, UP + 1.2f, 3.45f), m.DarkWood);
-            Block("Mesa_de_Luz_Mama", mom, new Vector3(5.62f, UP, 3.5f), new Vector3(6.05f, UP + 0.55f, 3.92f), m.Wood);
-            // Placard contra la pared este, lejos de la puerta (antes tapaba la entrada)
-            Block("Placard", mom, new Vector3(9.35f, UP, 1.95f), new Vector3(9.94f, UP + 2.2f, 3.0f), m.Wood);
-            // Punto de los pies: el cuerpo acostado se estira hacia el respaldo (oeste), boca arriba
-            r.momBedPoint = Point("Mama_Acostada", new Vector3(7.45f, UP + 0.83f, 2.65f), 90f, mom);
-            r.momBathPoint = Point("Mama_Sale_Del_Bano", new Vector3(8.8f, UP, 2.4f), 0, mom);
-            // Ventana de mamá (se abre con la tormenta) con cortina que vuela
-            var mcurt = Group("Cortina_Mama", mom);
-            mcurt.position = new Vector3(7.3f, UP, 0.1f);
-            var mcloth = Box("Tela", mcurt, Vector3.zero, Vector3.one, m.Curtain, false, false).transform;
-            var momCurtain = mcurt.gameObject.AddComponent<Curtain>();
-            momCurtain.cloth = mcloth;
-            momCurtain.openLocalPos = new Vector3(-0.9f, 1.25f, 0.02f);
-            momCurtain.openLocalScale = new Vector3(0.35f, 2.2f, 0.05f);
-            momCurtain.closedLocalPos = new Vector3(0f, 1.25f, 0.02f);
-            momCurtain.closedLocalScale = new Vector3(1.5f, 2.2f, 0.05f);
-            momCurtain.isClosed = true;
-            momCurtain.enabled = true;
-            r.momCurtain = momCurtain;
-            // Suite (baño de mamá)
-            Block("Suite_Inodoro", mom, new Vector3(9.4f, UP, 0.1f), new Vector3(9.8f, UP + 0.45f, 0.7f), m.White);
-            PointLight("Relleno_Mama", new Vector3(7.5f, UP + 2.2f, 2.5f), new Color(0.55f, 0.62f, 0.85f), 0.7f, 6f, false, mom);
+            BuildBathrooms(r, g);
+            BuildMomRoom(r, g);
+            FinishHallway(g);
         }
 
         // ---------- Cocina ----------
@@ -1062,30 +1039,26 @@ namespace JuegoDeMiedo.EditorTools
         static void BuildKitchen(CasaRefs r)
         {
             var g = Group("Cocina");
-            Block("Mesada", g, new Vector3(2.0f, 0, 0), new Vector3(4.9f, 0.9f, 0.62f), m.Counter);
-            Block("Bacha", g, new Vector3(3.1f, 0.85f, 0.1f), new Vector3(3.7f, 0.91f, 0.5f), m.Metal, false);
-            Block("Alacena", g, new Vector3(2.0f, 1.6f, 0), new Vector3(4.9f, 2.3f, 0.35f), m.Wood);
+            FurnishKitchen(g);
             r.sinkHook = Hook("Canilla", new Vector3(3.4f, 1.0f, 0.35f), new Vector3(0.7f, 0.4f, 0.5f), "Servir un vaso de agua", g);
 
-            // Estante con bowls de metal (pared este de la cocina)
-            Block("Estante_Bowls", g, new Vector3(4.6f, 1.3f, 1.0f), new Vector3(4.94f, 1.33f, 2.6f), m.Wood);
-            for (int i = 0; i < 4; i++)
-                Cyl("Bowl_" + i, g, new Vector3(4.77f, 1.39f, 1.2f + i * 0.4f), 0.26f, 0.1f, m.Metal);
+            r.sinkStand = Point("Frente_A_La_Bacha", new Vector3(3.4f, 0, 0.95f), 180, g);
+            var dirty = Shape("Plato_Sucio", g, new Vector3(3.4f, 0.765f, 0.315f), PlateMesh(), loza, new Vector3(6, 0, 4));
+            dirty.SetActive(false);
+            r.dirtyPlate = dirty;
+
             r.bowlShelfHook = Hook("Agarrar_Bowl", new Vector3(4.7f, 1.45f, 1.8f), new Vector3(0.5f, 0.4f, 1.7f), "Agarrar un bowl", g);
 
-            var bowl = Cyl("Bowl_Caido", g, new Vector3(2.6f, 0.05f, 2.9f), 0.26f, 0.1f, m.Metal, true);
+            var bowl = Shape("Bowl_Caido", g, new Vector3(2.6f, 0.05f, 2.9f), Formas.Moved(BowlMesh(), new Vector3(0, -0.05f, 0)), chrome);
+            bowl.AddComponent<BoxCollider>().size = new Vector3(0.25f, 0.1f, 0.25f);
             var bowlItem = bowl.AddComponent<CarryItem>();
             bowlItem.itemId = "bowl";
             bowlItem.displayName = "el bowl";
-            bowlItem.holdOffset = new Vector3(0.18f, -0.3f, 0.45f);
+            bowlItem.holdOffset = new Vector3(-0.18f, -0.3f, 0.45f);
+            bowlItem.floorLift = 0.05f;
             bowl.SetActive(false);
             r.bowl = bowlItem;
             r.bowlFallPoint = Point("Bowl_Rueda_Hasta", new Vector3(2.4f, 0.05f, 3.4f), 0, g);
-
-            // Heladera
-            var fridge = Block("Heladera", g, new Vector3(0.05f, 0, 4.05f), new Vector3(0.8f, 1.85f, 4.85f), m.White);
-            var fls = fridge.AddComponent<LoopSound>();
-            fls.clipName = "heladera"; fls.volume = 0.25f; fls.minDistance = 1f;
 
             // Vidrios del vaso roto
             var shards = Group("Vidrios_Rotos", g);
@@ -1103,12 +1076,11 @@ namespace JuegoDeMiedo.EditorTools
             // La campera del abuelo en el rincón del fondo (y el "hombre sonriendo" que parece de lejos)
             var corner = Group("Rincon_Campera", g);
             corner.position = new Vector3(0.35f, 0, 0.35f);
-            Cyl("Perchero", corner, new Vector3(0, 0.9f, 0), 0.05f, 1.8f, m.DarkWood, true);
+            Shape("Perchero", corner, Vector3.zero, Formas.Lathe(new(0.001f, 0f), new(0.17f, 0f), new(0.17f, 0.015f), new(0.05f, 0.035f), new(0.022f, 0.08f), new(0.02f, 1.62f), new(0.03f, 1.7f), new(0.014f, 1.75f), new(0.028f, 1.79f), new(0.001f, 1.82f)), m.DarkWood);
+            Solid(corner, new Vector3(0, 0.9f, 0), new Vector3(0.34f, 1.8f, 0.34f));
             var real = Group("Campera", corner);
-            Block("Torso", real, new Vector3(-0.2f, 0.85f, -0.12f), new Vector3(0.2f, 1.6f, 0.12f), m.Jacket, false);
-            Block("Manga_1", real, new Vector3(-0.28f, 0.75f, -0.08f), new Vector3(-0.18f, 1.55f, 0.08f), m.Jacket, false);
-            Block("Manga_2", real, new Vector3(0.18f, 0.75f, -0.08f), new Vector3(0.28f, 1.55f, 0.08f), m.Jacket, false);
-            Block("Cuello", real, new Vector3(-0.12f, 1.58f, -0.1f), new Vector3(0.12f, 1.68f, 0.1f), m.Jacket, false);
+            BuildJacket(real);
+            real.rotation = Quaternion.Euler(0, 45, 0);
             r.jacketReal = real.gameObject;
             var man = Group("Hombre_Sonriendo", corner);
             Block("Cuerpo", man, new Vector3(-0.22f, 0.0f, -0.14f), new Vector3(0.22f, 1.6f, 0.14f), m.Shadow, false);
@@ -1120,9 +1092,9 @@ namespace JuegoDeMiedo.EditorTools
             r.jacketMan = man.gameObject;
             r.jacketPoint = corner;
 
-            var bulb = Box("Foco_Cocina", g, new Vector3(2.5f, CH - 0.06f, 2.5f), new Vector3(0.25f, 0.08f, 0.25f), m.Bulb, false);
+            var bulb = HangingLamp(g, 2.5f, 2.5f, CH, 0.55f);
             var l = PointLight("Luz_Cocina", new Vector3(2.5f, CH - 0.3f, 2.5f), new Color(1f, 0.95f, 0.85f), 3.5f, 8f, true, g);
-            r.kitchenSwitch = Switch("Llave_Cocina", new Vector3(2.4f, 1.3f, 5f - T / 2 - 0.02f), "la cocina", new[] { l }, new[] { bulb.GetComponent<Renderer>() });
+            r.kitchenSwitch = Switch("Llave_Cocina", new Vector3(2.4f, 1.3f, 5f - T / 2 - 0.02f), "la cocina", new[] { l }, new[] { bulb });
             PointLight("Relleno_Cocina", new Vector3(2.5f, 2.2f, 3.5f), new Color(0.5f, 0.55f, 0.75f), 0.45f, 6f, false, g);
             r.kitchenBehindPoint = Point("Mama_Atras", Vector3.zero, 0, g);
         }
@@ -1132,57 +1104,48 @@ namespace JuegoDeMiedo.EditorTools
         static void BuildDiningAndLiving(CasaRefs r)
         {
             var d = Group("Comedor");
-            Block("Mesa", d, new Vector3(6.7f, 0.72f, 1.6f), new Vector3(8.3f, 0.76f, 3.4f), m.Wood);
-            foreach (var p in new[] { new Vector2(6.8f, 1.7f), new Vector2(8.2f, 1.7f), new Vector2(6.8f, 3.3f), new Vector2(8.2f, 3.3f) })
-                Block("Pata", d, new Vector3(p.x - 0.03f, 0, p.y - 0.03f), new Vector3(p.x + 0.03f, 0.72f, p.y + 0.03f), m.Wood);
-            foreach (var z in new[] { 1.1f, 3.9f })
-            {
-                Block("Silla_Asiento", d, new Vector3(7.3f, 0.44f, z - 0.2f), new Vector3(7.7f, 0.48f, z + 0.2f), m.DarkWood, false);
-                Block("Silla_Respaldo", d, new Vector3(7.3f, 0.48f, z + (z < 2 ? -0.22f : 0.18f)), new Vector3(7.7f, 1.0f, z + (z < 2 ? -0.18f : 0.22f)), m.DarkWood, false);
-            }
-            var plate = Cyl("Plato", d, new Vector3(7.5f, 0.77f, 2.0f), 0.26f, 0.02f, m.White);
+            FurnishDining(d);
+            var plate = Shape("Plato", d, new Vector3(7.5f, 0.757f, 1.92f), PlateMesh(), loza);
             r.plateHook = Hook("Llevar_Plato", plate.transform.position, new Vector3(0.4f, 0.2f, 0.4f), "Llevar el plato a la cocina", plate.transform);
-            var momPhone = Box("Celular_Mama", d, new Vector3(7.9f, 0.77f, 2.9f), new Vector3(0.075f, 0.01f, 0.15f), m.Phone, false, false);
+            var momPhone = Box("Celular_Mama", d, new Vector3(7.85f, 0.762f, 2.85f), new Vector3(0.075f, 0.01f, 0.15f), m.Phone, false, false);
             r.momPhoneHook = Hook("Celular_Mama_Hook", momPhone.transform.position, new Vector3(0.3f, 0.2f, 0.3f), "", momPhone.transform);
             momPhone.SetActive(false);
-            r.dinnerSeat = Point("Asiento_Luis", new Vector3(7.5f, 0, 0.75f), 0, d);
-            r.momDinnerSeat = Point("Asiento_Mama", new Vector3(7.5f, 0, 4.0f), 180, d);
-            var dbulb = Box("Foco_Comedor", d, new Vector3(7.5f, CH - 0.06f, 2.5f), new Vector3(0.25f, 0.08f, 0.25f), m.Bulb, false);
+            r.dinnerSeat = Point("Asiento_Luis", new Vector3(7.5f, 0, 1.15f), 0, d);
+            r.dinnerStand = Point("Luis_Se_Para", new Vector3(6.85f, 0, 0.9f), 0, d);
+            r.momDinnerSeat = Point("Asiento_Mama", new Vector3(7.5f, -0.33f, 3.74f), 180, d);
+            r.momStand = Point("Mama_Se_Para", new Vector3(6.2f, 0, 4.0f), 270, d);
+            var dbulb = HangingLamp(d, 7.5f, 2.5f, CH, 0.72f);
             var dl = PointLight("Luz_Comedor", new Vector3(7.5f, CH - 0.3f, 2.5f), new Color(1f, 0.88f, 0.7f), 3f, 8f, true, d);
-            r.diningSwitch = Switch("Llave_Comedor", new Vector3(9.7f, 1.3f, 5f - T / 2 - 0.02f), "el comedor", new[] { dl }, new[] { dbulb.GetComponent<Renderer>() });
+            r.diningSwitch = Switch("Llave_Comedor", new Vector3(9.8f, 1.3f, 5f - T / 2 - 0.02f), "el comedor", new[] { dl }, new[] { dbulb });
             PointLight("Relleno_Comedor", new Vector3(7.5f, 2.2f, 2.5f), new Color(0.55f, 0.6f, 0.8f), 0.45f, 6f, false, d);
 
             var lv = Group("Living");
-            // Tele grande en la pared oeste, sillón mirándola
-            Block("Mueble_Tele", lv, new Vector3(0.05f, 0, 7.2f), new Vector3(0.55f, 0.5f, 8.8f), m.DarkWood);
-            Block("Tele", lv, new Vector3(0.05f, 0.75f, 7.2f), new Vector3(0.12f, 1.65f, 8.8f), m.Tv);
-            var tvScreen = Block("Tele_Pantalla", lv, new Vector3(0.12f, 0.8f, 7.25f), new Vector3(0.125f, 1.6f, 8.75f), m.Black, false);
+            FurnishLiving(lv);
+            var tvScreen = Block("Tele_Pantalla", lv, new Vector3(0.099f, 0.8f, 7.22f), new Vector3(0.1025f, 1.65f, 8.78f), m.Black, false);
             r.tvScreen = tvScreen.GetComponent<Renderer>();
             var tvl = PointLight("Luz_Tele", new Vector3(0.9f, 1.2f, 8.0f), new Color(0.55f, 0.7f, 1f), 2.5f, 6f, true, lv);
             tvl.enabled = false;
             r.tvLight = tvl;
             r.tvSpeaker = Point("Parlante_Tele", new Vector3(0.3f, 1.2f, 8.0f), 0, lv);
-            Block("Sillon_Base", lv, new Vector3(2.4f, 0, 6.9f), new Vector3(3.3f, 0.45f, 9.1f), m.Sofa);
-            Block("Sillon_Respaldo", lv, new Vector3(3.1f, 0.45f, 6.9f), new Vector3(3.3f, 1.0f, 9.1f), m.Sofa);
-            Block("Mesita", lv, new Vector3(1.2f, 0, 7.5f), new Vector3(1.9f, 0.4f, 8.5f), m.Wood);
-            Block("Control_Remoto", lv, new Vector3(2.6f, 0.45f, 8.2f), new Vector3(2.66f, 0.47f, 8.38f), m.Black, false);
+            Shape("Control_Remoto", lv, new Vector3(2.63f, sofaSeat + 0.008f, 8.29f), Formas.Rounded(new Vector3(0.048f, 0.018f, 0.17f), 0.006f), m.Black, new Vector3(0, 8, 0));
             r.tvHook = Hook("Apagar_Tele", new Vector3(0.3f, 1.2f, 8.0f), new Vector3(0.6f, 1.2f, 1.8f), "Apagar la tele", lv);
-            r.catOnSofaPoint = Point("Gordito_En_El_Control", new Vector3(2.65f, 0.47f, 8.3f), 270, lv);
+            r.catOnSofaPoint = Point("Gordito_En_El_Control", new Vector3(2.65f, sofaSeat + 0.02f, 8.3f), 270, lv);
             // Entrada
             r.frontDoor = MakeDoor("Puerta_Calle", new Vector3(8.0f, 0, 11.0f), 1.0f, -1f, 0f, true, "Es de noche. No voy a salir.");
             r.frontDoorHook = Hook("Atender_Puerta", new Vector3(7.5f, 1.1f, 10.75f), new Vector3(1.1f, 1.8f, 0.3f), "Abrir la puerta", lv);
             r.guardPoint = Point("Guardia_Afuera", new Vector3(7.5f, 0, 11.9f), 180, lv);
-            var pkg = Block("Paquete_ML", lv, new Vector3(7.2f, 0, 10.1f), new Vector3(7.65f, 0.3f, 10.45f), m.Cardboard);
-            Block("Cinta", lv, new Vector3(7.19f, 0.25f, 10.25f), new Vector3(7.66f, 0.305f, 10.3f), m.Orange, false).transform.SetParent(pkg.transform, true);
+            var pkg = Block("Paquete_ML", lv, new Vector3(6.28f, 0, 10.62f), new Vector3(6.7f, 0.28f, 10.94f), m.Cardboard);
+            Block("Cinta", lv, new Vector3(6.279f, 0.2f, 10.76f), new Vector3(6.701f, 0.2815f, 10.8f), MakeMat("Cinta_Paquete", new Color(0.75f, 0.66f, 0.45f), 0.7f), false).transform.SetParent(pkg.transform, true);
+            Block("Etiqueta", lv, new Vector3(6.34f, 0.28f, 10.65f), new Vector3(6.46f, 0.282f, 10.74f), m.White, false).transform.SetParent(pkg.transform, true);
+            foreach (var t in pkg.GetComponentsInChildren<Transform>()) t.gameObject.isStatic = false;
             pkg.SetActive(false);
             r.package = pkg;
-            Block("Perchero_Entrada", lv, new Vector3(9.6f, 0, 10.5f), new Vector3(9.7f, 1.8f, 10.6f), m.DarkWood);
             r.livingStairsPoint = Point("Pie_Escalera", new Vector3(6.6f, 0, 9.8f), 180, lv);
 
-            var lbulb = Box("Foco_Living", lv, new Vector3(4f, CH - 0.06f, 9.5f), new Vector3(0.25f, 0.08f, 0.25f), m.Bulb, false);
-            var ll = PointLight("Luz_Living", new Vector3(4f, CH - 0.3f, 9.5f), new Color(1f, 0.9f, 0.75f), 3.5f, 9f, true, lv);
-            r.livingSwitch = Switch("Llave_Living", new Vector3(6.5f, 1.3f, 11f - T / 2 - 0.02f), "el living", new[] { ll }, new[] { lbulb.GetComponent<Renderer>() });
-            PointLight("Relleno_Living", new Vector3(4f, 2.2f, 8.5f), new Color(0.55f, 0.6f, 0.82f), 0.6f, 8f, false, lv);
+            var lbulb = HangingLamp(lv, 4f, 9.5f, CH, 0.62f);
+            var ll = PointLight("Luz_Living", new Vector3(4f, CH - 0.3f, 9.5f), new Color(1f, 0.9f, 0.75f), 4.5f, 11f, true, lv);
+            r.livingSwitch = Switch("Llave_Living", new Vector3(6.5f, 1.3f, 11f - T / 2 - 0.02f), "el living", new[] { ll }, new[] { lbulb });
+            PointLight("Relleno_Living", new Vector3(4f, 2.2f, 8.5f), new Color(0.55f, 0.6f, 0.82f), 0.9f, 9f, false, lv);
         }
 
         // ---------- Afuera, clima ----------
@@ -1198,22 +1161,14 @@ namespace JuegoDeMiedo.EditorTools
             var tree = Group("Arbol", o);
             tree.position = new Vector3(-3.2f, -0.12f, 2.4f);
             Cyl("Tronco", tree, new Vector3(0, 3.5f, 0), 0.45f, 7f, m.Bark);
-            var branch = Cyl("Rama_Ventana", tree, new Vector3(1.55f, 5.0f, -0.25f), 0.14f, 3.2f, m.Bark);
-            branch.transform.localRotation = Quaternion.Euler(0f, 0f, 68f);
-            var twig = Cyl("Ramita_Colgando", tree, new Vector3(2.65f, 4.5f, -0.35f), 0.06f, 1.0f, m.Bark);
-            twig.transform.localRotation = Quaternion.Euler(0f, 0f, 10f);
-            r.windowBranch = twig;
+            Shape("Rama_Grande", tree, Vector3.zero, Formas.Branch(new Vector3(0.1f, 3.6f, -0.1f), new Vector3(1.3f, 4.15f, -0.45f), new Vector3(2.75f, 4.35f, -0.3f), 0.1f, 0.03f), m.Bark);
+            Shape("Rama_2", tree, Vector3.zero, Formas.Branch(new Vector3(0f, 4.4f, 0f), new Vector3(0.9f, 5.4f, 0.9f), new Vector3(2.2f, 6.3f, 1.5f), 0.09f, 0.02f), m.Bark);
+            Shape("Rama_3", tree, Vector3.zero, Formas.Branch(new Vector3(0f, 4.9f, 0f), new Vector3(0.8f, 6.1f, -0.9f), new Vector3(1.8f, 7.1f, -1.8f), 0.08f, 0.02f), m.Bark);
+            r.windowBranch = FiguraVentana.Branch(o, m.Bark, m.Leaves);
             var copa = Sphere("Copa", tree, new Vector3(0.4f, 7.4f, 0f), new Vector3(4f, 3f, 4f), m.Leaves);
 
-            // "Alguien colgado del techo mirándolo" (sólo se ve con la vista borrosa)
-            var hang = Group("Colgado_Ventana", o);
-            hang.position = new Vector3(-0.55f, UP + 1.0f, 2.0f);
-            Cyl("Cuerpo", hang, new Vector3(0, 0.9f, 0), 0.32f, 1.1f, m.Shadow);
-            Sphere("Cabeza", hang, new Vector3(0, 0.25f, 0), new Vector3(0.24f, 0.3f, 0.24f), m.Shadow);
-            Block("Brazo_1", hang, new Vector3(-0.2f, 0.3f, -0.04f), new Vector3(-0.14f, 1.0f, 0.04f), m.Shadow, false);
-            Block("Brazo_2", hang, new Vector3(0.14f, 0.3f, -0.04f), new Vector3(0.2f, 1.0f, 0.04f), m.Shadow, false);
-            hang.gameObject.SetActive(false);
-            r.windowHangingFigure = hang.gameObject;
+            // "Alguien asomado a la ventana": media cabeza y los deditos contra el vidrio. Está justo donde después se ve la rama
+            r.windowHangingFigure = FiguraVentana.Figure(o);
 
             // Gordito empapado pegado al vidrio (se ve con el rayo)
             var cat = Group("Gordito_Ventana", o);
@@ -1313,6 +1268,7 @@ namespace JuegoDeMiedo.EditorTools
             r.gordito.displayName = "Gordito";
             r.gordito.voiceClip = "";
             r.gordito.walkSpeed = 0.9f;
+            r.gordito.footsteps = false;
             cat.gameObject.SetActive(false);
 
             // Guardia
@@ -1320,7 +1276,6 @@ namespace JuegoDeMiedo.EditorTools
             Cyl("Cuerpo", gu, new Vector3(0, 0.85f, 0), 0.5f, 1.6f, m.Guard, true);
             Sphere("Cabeza", gu, new Vector3(0, 1.78f, 0), new Vector3(0.24f, 0.28f, 0.26f), m.Skin);
             Block("Gorra", gu, new Vector3(-0.14f, 1.88f, -0.14f), new Vector3(0.14f, 1.96f, 0.22f), m.Guard, false);
-            Block("Paquete_En_Mano", gu, new Vector3(-0.22f, 0.9f, 0.2f), new Vector3(0.22f, 1.15f, 0.5f), m.Cardboard, false);
             r.guardia = gu.gameObject.AddComponent<Npc>();
             r.guardia.displayName = "Guardia";
             r.guardia.voiceClip = "voz_grave";
@@ -1333,6 +1288,7 @@ namespace JuegoDeMiedo.EditorTools
             r.figura = fig.gameObject.AddComponent<Npc>();
             r.figura.displayName = "";
             r.figura.voiceClip = "";
+            r.figura.footsteps = false;
             fig.gameObject.SetActive(false);
 
             // La mujer deformada (screamer): 2,5 m, encorvada, cuatro brazos, camisón blanco
@@ -1376,7 +1332,8 @@ namespace JuegoDeMiedo.EditorTools
         static void BuildRoomLights(CasaRefs r)
         {
             var g = Group("Rellenos");
-            var a = PointLight("Relleno_Luis", new Vector3(1.9f, UP + 1.0f, 2.3f), new Color(0.55f, 0.62f, 0.85f), 1.1f, 7f, false, g);
+            var a = PointLight("Relleno_Luis", new Vector3(1.9f, UP + 2.3f, 2.1f), new Color(0.55f, 0.62f, 0.85f), 1.25f, 7f, false, g);
+            PointLight("Relleno_Espejo", new Vector3(3.25f, UP + 1.95f, 2.62f), new Color(0.6f, 0.66f, 0.85f), 0.3f, 2.6f, false, g); // para que Luis se vea en el espejo
             var b = PointLight("Relleno_Pasillo", new Vector3(5f, UP + 1.8f, 4.7f), new Color(0.55f, 0.6f, 0.82f), 0.5f, 7f, false, g);
             var c = PointLight("Relleno_Escalera", new Vector3(6.6f, 2.5f, 7.5f), new Color(0.55f, 0.6f, 0.82f), 0.4f, 5f, false, g);
             r.fillLights = new[] { a, b, c };
@@ -1423,7 +1380,7 @@ namespace JuegoDeMiedo.EditorTools
         static void BuildPlayer(CasaRefs r, UiRefs ui)
         {
             var playerGo = new GameObject("Luis_Jugador");
-            playerGo.transform.position = new Vector3(7.5f, 0.02f, 0.75f);
+            playerGo.transform.position = new Vector3(7.5f, 0.02f, 1.05f);
             var cc = playerGo.AddComponent<CharacterController>();
             cc.height = 1.65f;
             cc.radius = 0.22f;

@@ -42,8 +42,15 @@ namespace JuegoDeMiedo
                 LockCursor(true);
         }
 
+        /// <summary>Si la ventana pierde el foco (Alt+Tab, una notificación...), el juego se pausa solo.</summary>
+        void OnApplicationFocus(bool focus)
+        {
+            if (!focus && !IsPaused && !Blocked && canvas != null && !Application.isBatchMode && !Application.isEditor) Pause();
+        }
+
         public void Pause()
         {
+            if (IsPaused) return;
             IsPaused = true;
             Time.timeScale = 0f;
             AudioListener.pause = true;

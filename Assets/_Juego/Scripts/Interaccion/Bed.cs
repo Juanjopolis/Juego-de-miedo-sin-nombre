@@ -22,15 +22,11 @@ namespace JuegoDeMiedo
             string reason = player.CanLieDownCheck?.Invoke();
             if (!string.IsNullOrEmpty(reason))
             {
-                Subtitles.Think(reason);
+                Subtitles.Comment(reason);
                 return;
             }
             var carry = player.GetComponent<PlayerCarry>();
-            if (carry != null && carry.Held != null)
-            {
-                Subtitles.Think("Primero dejo esto en algún lado.");
-                return;
-            }
+            if (carry != null && carry.Held != null) carry.DropOnFloor();
             player.LieDown(this);
         }
     }

@@ -235,6 +235,62 @@ namespace JuegoDeMiedo.EditorTools
             return Finish("Contorno", v, uv, t, n);
         }
 
+        /// <summary>Rama: un tubo con corteza que sigue una curva de "a" a "c" pasando cerca de "b", cada vez más fino.</summary>
+        public static Mesh Branch(Vector3 a, Vector3 b, Vector3 c, float ra, float rb)
+        {
+            Vector3 At(float t) => Vector3.Lerp(Vector3.Lerp(a, b, t), Vector3.Lerp(b, c, t), t)
+                + new Vector3(Mathf.Sin(t * 11f), Mathf.Sin(t * 17f + 1f), Mathf.Sin(t * 13f + 2f)) * ra * 0.35f * t;
+            float len = (b - a).magnitude + (c - b).magnitude;
+            return Surface("Rama", 12, 40, (u, v) =>
+            {
+                Vector3 dir = (At(v + 0.01f) - At(v - 0.01f)).normalized;
+                Vector3 side = Vector3.Cross(dir, Mathf.Abs(dir.y) > 0.9f ? Vector3.right : Vector3.up).normalized, up = Vector3.Cross(side, dir);
+                float an = u * Mathf.PI * 2f, r = Mathf.Lerp(ra, rb, v) * (1f + 0.08f * Mathf.Sin(an * 3f + v * 20f));
+                if (v > 0.995f) r = 0.001f;
+                return At(v) + (side * Mathf.Cos(an) + up * Mathf.Sin(an)) * r;
+            }, (u, v) => new Vector2(u * 0.8f, v * len * 1.5f), Vector3.zero);
+        }
+
+        /// <summary>Caño doblado: sigue los puntos con curvas suaves, con las puntas tapadas.</summary>
+        public static Mesh Tube(float radius, params Vector3[] p)
+        {
+            int segs = (p.Length - 1) * 8;
+            Vector3 P(int i) => i < 0 ? p[0] * 2f - p[1] : i >= p.Length ? p[^1] * 2f - p[^2] : p[i];
+            Vector3 At(float t)
+            {
+                float f = Mathf.Clamp01(t) * (p.Length - 1);
+                int i = Mathf.Min((int)f, p.Length - 2);
+                float k = f - i;
+                Vector3 a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2);
+                return 0.5f * (2f * b + (c - a) * k + (2f * a - 5f * b + 4f * c - d) * k * k + (3f * b - a - 3f * c + d) * k * k * k);
+            }
+            const int n = 10;
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var tr = new List<int>();
+            Vector3 side = Vector3.zero;
+            for (int j = -1; j <= segs + 1; j++)
+            {
+                float t = Mathf.Clamp01(j / (float)segs);
+                Vector3 dir = (At(t + 0.002f) - At(t - 0.002f)).normalized;
+                if (side == Vector3.zero) side = Vector3.Cross(dir, Mathf.Abs(dir.y) > 0.9f ? Vector3.right : Vector3.up);
+                side = Vector3.ProjectOnPlane(side, dir).normalized; // sin retorcerse en las curvas
+                Vector3 up = Vector3.Cross(dir, side);
+                float r = j < 0 || j > segs ? radius * 0.02f : radius;
+                for (int i = 0; i <= n; i++)
+                {
+                    float an = i / (float)n * Mathf.PI * 2f;
+                    v.Add(At(t) + (side * Mathf.Cos(an) + up * Mathf.Sin(an)) * r);
+                    uv.Add(new Vector2(i * 2f / n, t * segs * 0.2f));
+                }
+            }
+            for (int j = 0; j < segs + 2; j++)
+                for (int i = 0; i < n; i++)
+                {
+                    int a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1;
+                    tr.AddRange(new[] { a, b, c, b, d, c });
+                }
+            return Finish("Cano", v, uv, tr);
+        }
+
         public static Mesh Join(string name, params Mesh[] parts)
         {
             var ci = new CombineInstance[parts.Length];

@@ -20,6 +20,8 @@ namespace JuegoDeMiedo
         bool abuPlay = true;
         float speed = 3f;
         int problems;
+        bool clumsy;
+        System.Random dice = new System.Random(7);
 
         CasaRefs R;
         PlayerController P => R.player;
@@ -38,6 +40,9 @@ namespace JuegoDeMiedo
             if (a >= 0 && a + 1 < args.Length) r.abuPlay = args[a + 1] != "no";
             int s = Array.IndexOf(args, "-rapido");
             if (s >= 0 && s + 1 < args.Length) float.TryParse(args[s + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out r.speed);
+            r.clumsy = Array.IndexOf(args, "-torpe") >= 0;
+            int sd = Array.IndexOf(args, "-semilla");
+            if (sd >= 0 && sd + 1 < args.Length && int.TryParse(args[sd + 1], out int seed)) r.dice = new System.Random(seed);
             Inp.Robot = true;
             Application.targetFrameRate = 60;
             Application.logMessageReceived += (msg, st, type) =>
@@ -82,19 +87,7 @@ namespace JuegoDeMiedo
                 var cam = Camera.main;
                 if (cam == null || R == null) continue;
                 foreach (var mirror in FindObjectsByType<MirrorView>()) mirror.RenderNow();
-                var rt = RenderTexture.GetTemporary(960, 540, 24, RenderTextureFormat.ARGB32);
-                var before = cam.targetTexture;
-                cam.targetTexture = rt;
-                cam.Render();
-                cam.targetTexture = before;
-                RenderTexture.active = rt;
-                var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
-                tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
-                RenderTexture.active = null;
-                RenderTexture.ReleaseTemporary(rt);
-                string name = $"{n++:000}_{GameState.Current.Checkpoint}";
-                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, name + ".png"), tex.EncodeToPNG());
-                Destroy(tex);
+                Snapshot(System.IO.Path.Combine(dir, $"{n++:000}_{GameState.Current.Checkpoint}.png"));
             }
         }
 
@@ -104,6 +97,11 @@ namespace JuegoDeMiedo
             yield return new WaitForSecondsRealtime(2f);
             GameState.Current = GameState.NewGame();
             GameState.CurrentSlot = -1;
+            // "-desde Paquete": arranca la noche en ese momento
+            var cmd = Environment.GetCommandLineArgs();
+            int from = Array.IndexOf(cmd, "-desde");
+            if (from >= 0 && from + 1 < cmd.Length && Enum.TryParse(cmd[from + 1], out Checkpoint start)) GameState.Current.checkpoint = (int)start;
+            if (Array.IndexOf(cmd, "-espejo") >= 0) GameState.Current.checkpoint = (int)Checkpoint.Rituales;
             SceneManager.LoadScene("Casa");
             while ((R = FindAnyObjectByType<CasaRefs>()) == null) yield return null;
             Time.timeScale = speed;
@@ -118,8 +116,11 @@ namespace JuegoDeMiedo
                 P.LookAtPoint(GameObject.Find("Vidrio").transform.position);
                 yield return new WaitForSeconds(7f);
             }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-espejo") >= 0) { yield return TestMirror(); yield break; }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-fps") >= 0) { yield return TestSpeed(); yield break; }
             Subtitles.Shown += (who, line, think) => Log((think ? "   (piensa) " : "   ") + who + ": " + line);
 
+            if (clumsy) StartCoroutine(RandomKeys());
             string last = null;
             float since = 0f;
             Checkpoint lastCp = (Checkpoint)(-1);
@@ -150,13 +151,160 @@ namespace JuegoDeMiedo
                     Application.Quit();
                     yield break;
                 }
-                if (obj.Length == 0 || P.InputLocked) { yield return null; continue; }
+                if (obj.Length == 0 || (P.InputLocked && !obj.StartsWith("No te podés"))) { yield return null; continue; }
 
+                if (clumsy && !P.InputLocked && dice.NextDouble() < 0.55) yield return DoSomethingSilly();
+                if (R == null || Objective.Current != obj) continue;
                 yield return Act(obj);
                 // Esperar a que cambie el cartel (o reintentar)
                 float t = 0f;
                 while (Objective.Current.Split('\n')[0] == key && t < 10f && !key.StartsWith("Los rituales")) { t += Time.deltaTime; yield return null; }
             }
+        }
+
+        // ------------------------------------------------------------------
+        // "-espejo": recorre la pieza mirando el espejo y controla que nunca quede negro
+        // ------------------------------------------------------------------
+
+        IEnumerator TestMirror()
+        {
+            yield return new WaitForSeconds(2f);
+            yield return new WaitForSeconds(5f);
+            string dir = "espejo";
+            System.IO.Directory.CreateDirectory(dir);
+            var rnd = new System.Random(3);
+            int n = 0, black = 0;
+            float min = 99f, max = 0f;
+            var small = new RenderTexture(16, 32, 0, RenderTextureFormat.ARGBFloat);
+            var tex = new Texture2D(16, 32, TextureFormat.RGBAFloat, false);
+            foreach (var sw in new[] { R.luisRoomSwitch, R.bathSwitch }) { sw.usable = true; sw.SetOn(true); }
+            P.InputLocked = true;
+            // El de la pieza de Luis (mira al oeste) y el del baño (mira al este)
+            foreach (var (glass, x0, x1, z0, z1) in new[] { ("Vidrio", 0.4f, 3.45f, 0.4f, 3.8f), ("Espejo_Bano_Vidrio", 4.25f, 5.2f, 0.95f, 3.7f) })
+            {
+                var view = GameObject.Find(glass).GetComponent<MirrorView>();
+                for (float x = x0; x < x1; x += 0.22f)
+                    for (float z = z0; z < z1; z += 0.22f)
+                    {
+                        P.Teleport(new Vector3(x, 3.02f, z), 90f);
+                        P.LookAtPoint(view.transform.position + new Vector3(0, (float)rnd.NextDouble() - 0.5f, ((float)rnd.NextDouble() - 0.5f) * 0.6f));
+                        yield return null;
+                        yield return null;
+                        if (!view.Drawn) continue;
+                        view.RenderNow();
+                        Graphics.Blit(view.Picture, small);
+                        RenderTexture.active = small;
+                        tex.ReadPixels(new Rect(0, 0, 16, 32), 0, 0);
+                        RenderTexture.active = null;
+                        float sum = 0;
+                        foreach (var c in tex.GetPixels()) sum += c.grayscale;
+                        sum /= 16 * 32;
+                        min = Mathf.Min(min, sum); max = Mathf.Max(max, sum);
+                        if (sum < 0.004f) { black++; if (black < 8) Log($"{glass} oscuro en ({x:F2}, {z:F2}): {sum:F5}"); }
+                        if (n++ % 20 == 0) Snapshot(System.IO.Path.Combine(dir, $"{n:000}_{x:F1}_{z:F1}.png"));
+                    }
+            }
+            Log($"Espejo: {n} lugares, negros {black}, brillo de {min:F4} a {max:F4}");
+            if (black > 0 || n < 60) Problem("el espejo se pone negro");
+            Log("FIN");
+            Application.Quit();
+        }
+
+        /// <summary>"-fps": mide cuánto tarda en dibujarse la casa (1920x1080) desde cada punto del mapa, mirando para los cuatro lados.</summary>
+        IEnumerator TestSpeed()
+        {
+            yield return new WaitForSeconds(6f);
+            foreach (var sw in FindObjectsByType<LightSwitch>(FindObjectsInactive.Exclude)) { sw.usable = true; sw.SetOn(true); }
+            P.InputLocked = true;
+            var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32);
+            var pix = new Texture2D(1, 1, TextureFormat.RGB24, false);
+            var cam = Camera.main;
+            float total = 0f, worst = 0f; int count = 0;
+            for (int i = 0; i < HouseMap.Nodes.Length; i++)
+            {
+                float nodeWorst = 0f;
+                for (int side = 0; side < 4; side++)
+                {
+                    P.Teleport(HouseMap.Nodes[i] + Vector3.up * 0.03f, side * 90f);
+                    P.LookAtPoint(HouseMap.Nodes[i] + new Vector3(Mathf.Sin(side * Mathf.PI / 2f), 1.4f, Mathf.Cos(side * Mathf.PI / 2f)));
+                    yield return null;
+                    yield return null;
+                    var before = cam.targetTexture;
+                    cam.targetTexture = rt;
+                    const int frames = 12;
+                    float start = 0f;
+                    for (int f = -3; f < frames; f++)
+                    {
+                        if (f == 0) start = Time.realtimeSinceStartup;
+                        foreach (var v in FindObjectsByType<MirrorView>(FindObjectsInactive.Exclude)) if (v.Drawn) v.RenderNow();
+                        cam.Render();
+                        RenderTexture.active = rt;
+                        pix.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); // obliga a terminar el cuadro
+                        RenderTexture.active = null;
+                    }
+                    float ms = (Time.realtimeSinceStartup - start) * 1000f / frames;
+                    cam.targetTexture = before;
+                    total += ms; count++;
+                    nodeWorst = Mathf.Max(nodeWorst, ms);
+                }
+                worst = Mathf.Max(worst, nodeWorst);
+                Log($"punto {i}: {nodeWorst:F1} ms");
+            }
+            Log($"Velocidad: promedio {total / count:F1} ms ({1000f * count / total:F0} cuadros por segundo), peor {worst:F1} ms ({1000f / worst:F0}). Placa: {SystemInfo.graphicsDeviceName}");
+            Log("FIN");
+            Application.Quit();
+        }
+
+        void Snapshot(string path)
+        {
+            var cam = Camera.main;
+            var rt = RenderTexture.GetTemporary(960, 540, 24, RenderTextureFormat.ARGB32);
+            var before = cam.targetTexture;
+            cam.targetTexture = rt;
+            cam.Render();
+            cam.targetTexture = before;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            RenderTexture.active = null;
+            RenderTexture.ReleaseTemporary(rt);
+            System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
+            Destroy(tex);
+        }
+
+        // ------------------------------------------------------------------
+        // Modo torpe ("-torpe"): toca cosas que no van, aprieta dos veces, cierra puertas en el medio de todo
+        // ------------------------------------------------------------------
+
+        static readonly Key[] SillyKeys = { Key.E, Key.E, Key.E, Key.Tab, Key.F, Key.Digit1, Key.Digit2, Key.Digit3, Key.Space, Key.Backspace };
+
+        IEnumerator RandomKeys()
+        {
+            while (true)
+            {
+                yield return new WaitForSeconds(0.5f + (float)dice.NextDouble() * 5f);
+                if (R == null) continue;
+                var k = SillyKeys[dice.Next(SillyKeys.Length)];
+                Inp.Press(k);
+                if (dice.NextDouble() < 0.4) { yield return new WaitForSeconds(0.1f); Inp.Press(k); }
+            }
+        }
+
+        IEnumerator DoSomethingSilly()
+        {
+            var near = new List<Interactable>();
+            foreach (var i in FindObjectsByType<Interactable>())
+            {
+                if (!i.isActiveAndEnabled || !i.CanInteract(P) || Floor(i.transform.position) != Floor(P.transform.position)) continue;
+                if (i is InteractableHook || (i is Bed && P.IsLying)) continue;
+                if (Vector3.Distance(i.transform.position, P.transform.position) < 5f) near.Add(i);
+            }
+            if (near.Count == 0 || (P.IsLying && !P.CanGetUp)) yield break;
+            var target = near[dice.Next(near.Count)];
+            Log("(torpe) toca " + target.name);
+            int before = problems;
+            yield return Use(target);
+            problems = before; // errarle a algo que no hacía falta no es un problema del juego
         }
 
         // ------------------------------------------------------------------
@@ -170,7 +318,23 @@ namespace JuegoDeMiedo
 
             if (S("Los rituales")) yield return Rituals();
             else if (S("Llevá el plato a la bacha")) yield return GoTo(new Vector3(2.5f, 0, 2.6f));
-            else if (S("Llevá el plato")) yield return Use(R.plateHook);
+            else if (S("Dejá el plato en la bacha")) yield return GoTo(HouseMap.Nodes[27]);
+            else if (S("No te podés mover"))
+            {
+                // Prueba que de verdad no se pueda mover, y recién después pestañea
+                Vector3 was = P.transform.position;
+                var look = P.playerCamera.transform.forward;
+                Inp.Move = new Vector2(0, 1);
+                yield return PressKey(Key.E);
+                yield return new WaitForSeconds(3f);
+                Inp.Move = Vector2.zero;
+                if (!P.IsLying || Vector3.Distance(was, P.transform.position) > 0.05f || Vector3.Angle(look, P.playerCamera.transform.forward) > 8f) Problem("se pudo mover con la cara en la ventana");
+                if (!R.windowHangingFigure.activeSelf) Problem("la cara de la ventana se fue antes de pestañear");
+                yield return PressKey(Key.Space);
+                yield return new WaitForSeconds(1.5f);
+                if (R.windowHangingFigure.activeSelf || !R.windowBranch.activeSelf) Problem("después de pestañear no quedó la rama");
+            }
+            else if (S("Llevá el plato")) yield return Use(R.plateHook, false); // está sentado: lo tiene a mano
             else if (S("Andá a la cocina") || S("Bajá a la cocina a buscar") || obj == "Bajá a la cocina.") yield return GoTo(new Vector3(2.5f, 0, 2.6f));
             else if (S("Andá a tu pieza")) yield return GoTo(new Vector3(1.9f, 3, 2.6f));
             else if (S("Sacá el celular")) { if (!ph.IsRaised) yield return PressKey(UnityEngine.InputSystem.Key.Tab); }
@@ -189,7 +353,7 @@ namespace JuegoDeMiedo
             else if (S("Levantate (E), cerrá la puerta") || S("Cerrá la puerta de tu pieza")) { if (P.IsLying) yield return GetUp(); yield return BedDown(true); }
             else if (S("Mirá hacia la ventana"))
             {
-                var fig = R.windowHangingFigure.transform.position + Vector3.up * 0.6f;
+                var fig = R.windowHangingFigure.transform.position;
                 for (float t = 0; t < 2f; t += Time.deltaTime) { P.LookAtPoint(fig); yield return null; }
             }
             else if (S("Mantené apretado Espacio"))
@@ -354,11 +518,14 @@ namespace JuegoDeMiedo
                     P.LookAtPoint(p);
                     yield return null;
                     yield return null;
-                    if (Interactor.Current == target)
+                    var seenNow = Interactor.Current;
+                    if (seenNow == target || (seenNow is Door dr && dr.overrideHook == target))
                     {
                         Inp.Press(UnityEngine.InputSystem.Key.E);
                         yield return null;
                         yield return null;
+                        if (clumsy) // doble y triple click, como cualquiera
+                            for (int k = 0; k < 2; k++) { yield return new WaitForSeconds(0.12f); Inp.Press(Key.E); yield return null; yield return null; }
                         Log("usó " + name);
                         yield return new WaitForSeconds(0.6f);
                         yield return WaitUnlocked();
@@ -417,47 +584,15 @@ namespace JuegoDeMiedo
         // Caminar por la casa con un mapa de puntos
         // ------------------------------------------------------------------
 
-        static readonly Vector3[] Nodes =
-        {
-            new Vector3(2.5f, 0, 2.6f),   // 0 cocina
-            new Vector3(1.6f, 0, 4.4f),   // 1 cocina, frente a la puerta al living
-            new Vector3(1.6f, 0, 5.7f),   // 2 living, frente a la puerta a la cocina
-            new Vector3(4.3f, 0, 4.15f),  // 3 cocina, frente a la puerta al comedor
-            new Vector3(5.7f, 0, 4.15f),  // 4 comedor, puerta a la cocina
-            new Vector3(5.6f, 0, 1.0f),   // 5 comedor oeste
-            new Vector3(7.5f, 0, 0.75f),  // 6 asiento de Luis
-            new Vector3(8.8f, 0, 4.5f),   // 7 comedor, frente a la abertura al living
-            new Vector3(8.8f, 0, 5.7f),   // 8 living, abertura al comedor
-            new Vector3(4.0f, 0, 7.5f),   // 9 living centro
-            new Vector3(2.0f, 0, 8.0f),   // 10 living, frente a la tele
-            new Vector3(8.8f, 0, 7.5f),   // 11 living este
-            new Vector3(6.6f, 0, 9.9f),   // 12 pie de la escalera
-            new Vector3(7.5f, 0, 10.2f),  // 13 puerta de calle
-            new Vector3(6.6f, 1.5f, 7.2f),// 14 mitad de la escalera
-            new Vector3(6.6f, 3, 4.75f),  // 15 pasillo, arriba de la escalera
-            new Vector3(4.6f, 3, 4.75f),  // 16 pasillo, baño
-            new Vector3(2.8f, 3, 4.75f),  // 17 pasillo, pieza de Luis
-            new Vector3(1.0f, 3, 4.75f),  // 18 pasillo oeste
-            new Vector3(9.4f, 3, 4.75f),  // 19 pasillo, pieza de mamá
-            new Vector3(2.8f, 3, 3.3f),   // 20 pieza de Luis, adentro de la puerta
-            new Vector3(1.8f, 3, 2.4f),   // 21 pieza de Luis, centro
-            new Vector3(9.4f, 3, 3.3f),   // 22 pieza de mamá, adentro de la puerta
-        };
-
-        static readonly int[,] Edges =
-        {
-            {0,1},{1,2},{0,3},{3,4},{4,5},{5,6},{4,7},{7,8},{2,9},{2,10},{9,8},{8,11},{9,12},{11,12},
-            {12,13},{11,13},{12,14},{14,15},{15,16},{16,17},{17,18},{15,19},{17,20},{20,21},{19,22}
-        };
-
-        static int Floor(Vector3 p) => p.y > 1.8f ? 1 : 0;
+        static Vector3[] Nodes => HouseMap.Nodes;
+        static int Floor(Vector3 p) => HouseMap.Floor(p);
 
         Vector3 StandNodeFor(Vector3 target)
         {
             int best = -1; float bestD = 999f;
             for (int i = 0; i < Nodes.Length; i++)
             {
-                if (i == 14) continue;
+                if (i == 14 || i == 23 || i == 24) continue;
                 if (Floor(Nodes[i]) != Floor(target - Vector3.up * 0.8f)) continue;
                 float d = Vector2.Distance(new Vector2(Nodes[i].x, Nodes[i].z), new Vector2(target.x, target.z));
                 if (d >= bestD) continue;
@@ -471,7 +606,7 @@ namespace JuegoDeMiedo
                 // Sin línea directa: el más cercano del mismo piso
                 for (int i = 0; i < Nodes.Length; i++)
                 {
-                    if (i == 14 || Floor(Nodes[i]) != Floor(target - Vector3.up * 0.8f)) continue;
+                    if (i == 14 || i == 23 || i == 24 || Floor(Nodes[i]) != Floor(target - Vector3.up * 0.8f)) continue;
                     float d = Vector3.Distance(Nodes[i], target);
                     if (d < bestD) { best = i; bestD = d; }
                 }
@@ -479,52 +614,12 @@ namespace JuegoDeMiedo
             return Nodes[best];
         }
 
-        int Nearest(Vector3 p)
-        {
-            int best = 0; float bestD = 999f;
-            for (int i = 0; i < Nodes.Length; i++)
-            {
-                if (Floor(Nodes[i]) != Floor(p) && i != 14) continue;
-                float d = Vector3.Distance(Nodes[i], p);
-                Vector3 a = p + Vector3.up * 1f, b = Nodes[i] + Vector3.up * 1f;
-                if (Physics.Linecast(a, b, ~0, QueryTriggerInteraction.Ignore)) d += 20f; // pared en el medio
-                if (d < bestD) { best = i; bestD = d; }
-            }
-            return best;
-        }
-
-        List<int> Path(int from, int to)
-        {
-            int n = Nodes.Length;
-            var dist = new float[n]; var prev = new int[n]; var done = new bool[n];
-            for (int i = 0; i < n; i++) { dist[i] = float.MaxValue; prev[i] = -1; }
-            dist[from] = 0;
-            for (int k = 0; k < n; k++)
-            {
-                int u = -1;
-                for (int i = 0; i < n; i++) if (!done[i] && (u < 0 || dist[i] < dist[u])) u = i;
-                if (u < 0 || dist[u] == float.MaxValue) break;
-                done[u] = true;
-                for (int e = 0; e < Edges.GetLength(0); e++)
-                {
-                    int a = Edges[e, 0], b = Edges[e, 1];
-                    int v = a == u ? b : b == u ? a : -1;
-                    if (v < 0) continue;
-                    float nd = dist[u] + Vector3.Distance(Nodes[u], Nodes[v]);
-                    if (nd < dist[v]) { dist[v] = nd; prev[v] = u; }
-                }
-            }
-            var path = new List<int>();
-            for (int v = to; v >= 0; v = prev[v]) path.Insert(0, v);
-            return path;
-        }
-
         IEnumerator GoTo(Vector3 dest)
         {
             if (P.IsLying) yield return GetUp();
             if (P.IsLying) yield break;
-            int a = Nearest(P.transform.position), b = Nearest(dest);
-            var path = Path(a, b);
+            int a = HouseMap.Nearest(P.transform.position), b = HouseMap.Nearest(dest);
+            var path = HouseMap.Path(a, b);
             if (path.Count == 0 || path[0] != a) { Problem($"no encuentro camino de {Nodes[a]} a {dest}"); yield break; }
             foreach (int i in path)
                 yield return WalkStraight(Nodes[i], 0.35f, 12f, true);

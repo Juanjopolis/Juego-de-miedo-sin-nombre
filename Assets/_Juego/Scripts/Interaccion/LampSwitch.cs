@@ -41,8 +41,8 @@ namespace JuegoDeMiedo
         public override void Interact(PlayerController player)
         {
             GameAudio.PlayAt(SynthSounds.Get("click"), transform.position, SoundCategory.Efectos, 0.5f);
-            if (burned) { Subtitles.Think("Se quemó. No hay otro foco en toda la casa."); return; }
-            if (!usable && !isOn) { Subtitles.Think(notUsableThought); return; }
+            if (burned) { Subtitles.Comment("Se quemó. No hay otro foco en toda la casa."); return; }
+            if (!usable && !isOn) { Subtitles.Comment(notUsableThought); return; }
             SetOn(!isOn);
         }
 

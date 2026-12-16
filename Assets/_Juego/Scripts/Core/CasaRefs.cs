@@ -32,6 +32,7 @@ namespace JuegoDeMiedo
         public InteractableHook phoneOnNightstand;
         public InteractableHook luisWindow;
         public Transform luisWindowOutside;
+        public Door luisSash;                  // la hoja de la ventana que se abre
         public GameObject leakDrip;     // la gota y el charco
         public GameObject peePuddle;
         public ZoneTrigger peeZone;
@@ -48,6 +49,7 @@ namespace JuegoDeMiedo
         public Door momDoor;
         public Door momBathDoor;
         public LightSwitch hallSwitch;
+        public LightSwitch bathSwitch;
         public ZoneTrigger hallZone;
         public ZoneTrigger momDoorZone;
         public InteractableHook momDoorKnock;
@@ -55,6 +57,7 @@ namespace JuegoDeMiedo
         public Transform momBedPoint;
         public Transform momBathPoint;
         public Curtain momCurtain;
+        public Door momSash;
         public GameObject momWindowGlass; // se esconde cuando la ventana está abierta
         public ZoneTrigger momRoomZone;
         public Transform stairsTopPoint;
@@ -87,6 +90,10 @@ namespace JuegoDeMiedo
         public InteractableHook momPhoneHook;
         public Transform dinnerSeat;
         public Transform momDinnerSeat;
+        public Transform dinnerStand;          // donde queda Luis al pararse de la mesa
+        public Transform momStand;
+        public Transform sinkStand;            // parado frente a la bacha
+        public GameObject dirtyPlate;
         public Transform kitchenBehindPoint;
         public Transform livingStairsPoint;
 

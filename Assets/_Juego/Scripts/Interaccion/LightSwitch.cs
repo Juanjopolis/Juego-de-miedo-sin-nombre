@@ -25,8 +25,8 @@ namespace JuegoDeMiedo
         public override void Interact(PlayerController player)
         {
             GameAudio.PlayAt(SynthSounds.Get("click"), transform.position, SoundCategory.Efectos, 0.6f);
-            if (!PowerOn) { Subtitles.Think("No hay luz. Se cortó con la tormenta."); isOn = !isOn; Apply(); return; }
-            if (!usable && !isOn) { Subtitles.Think(notUsableThought); return; }
+            if (!PowerOn) { Subtitles.Comment("No hay luz. Se cortó con la tormenta."); isOn = !isOn; Apply(); return; }
+            if (!usable && !isOn) { Subtitles.Comment(notUsableThought); return; }
             isOn = !isOn;
             Apply();
         }

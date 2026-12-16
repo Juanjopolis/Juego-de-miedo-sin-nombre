@@ -14,6 +14,7 @@ namespace JuegoDeMiedo
         public const string GameScene = "Casa";
 
         Canvas canvas;
+        bool leaving; // ya eligió una partida: los clics de más no hacen nada
         GameObject mainPage, slotsPage, optionsPage, creditsPage, confirmPage;
 
         void Start()
@@ -59,7 +60,7 @@ namespace JuegoDeMiedo
             var tag = UIKit.Label(mainPage.transform, "Una noche en la casa de Luis.  Jugalo con auriculares.", 30, TextAnchor.MiddleLeft, UIKit.DimText);
             tag.rectTransform.sizeDelta = new Vector2(1400, 60);
             tag.rectTransform.anchoredPosition = new Vector2(-100, 250);
-            var note = UIKit.Label(mainPage.transform, "Título provisorio · demo en bloques grises", 22, TextAnchor.MiddleLeft, new Color(0.4f, 0.38f, 0.36f));
+            var note = UIKit.Label(mainPage.transform, "Demo · los personajes todavía son muñecos de prueba", 22, TextAnchor.MiddleLeft, new Color(0.4f, 0.38f, 0.36f));
             note.rectTransform.sizeDelta = new Vector2(1400, 40);
             note.rectTransform.anchoredPosition = new Vector2(-100, 200);
 
@@ -186,6 +187,8 @@ namespace JuegoDeMiedo
 
         void StartNew(int slot)
         {
+            if (leaving) return;
+            leaving = true;
             GameState.Current = GameState.NewGame();
             GameState.CurrentSlot = slot;
             GameState.PendingLoad = false;
@@ -195,8 +198,10 @@ namespace JuegoDeMiedo
 
         void LoadSlot(int slot)
         {
+            if (leaving) return;
             var s = SaveSystem.Load(slot);
             if (s == null) return;
+            leaving = true;
             GameState.Current = s;
             GameState.CurrentSlot = slot;
             GameState.PendingLoad = true;
@@ -227,6 +232,6 @@ namespace JuegoDeMiedo
             "Idea del guardia y el paquete de Mercado Libre\n<b>Tiago</b>\n\n" +
             "Voces\n<b>a grabar por el equipo</b>\n\n" +
             "Código\n<b>Claude</b>\n\n" +
-            "<color=#888>Demo en bloques grises. Sonidos y música provisorios, generados por código.</color>";
+            "<color=#888>Los personajes todavía son muñecos de prueba. Sonidos y música provisorios, generados por código.</color>";
     }
 }

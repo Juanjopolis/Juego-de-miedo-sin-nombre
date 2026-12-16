@@ -26,12 +26,14 @@ namespace JuegoDeMiedo.EditorTools
             if (imp == null) { AssetDatabase.ImportAsset(path); imp = (TextureImporter)AssetImporter.GetAtPath(path); }
             var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
             bool srgb = !normal && !linear;
-            if (imp.textureType != type || imp.sRGBTexture != srgb || imp.anisoLevel != 8)
+            // En los muebles alcanza con 1024 para el relieve y el brillo (el exe pesa la mitad)
+            int max = path.Contains("/PolyHaven/") && (normal || linear) ? 1024 : 2048;
+            if (imp.maxTextureSize != max || imp.textureType != type || imp.sRGBTexture != srgb || imp.anisoLevel != 8)
             {
                 imp.textureType = type;
                 imp.sRGBTexture = srgb;
                 imp.anisoLevel = 8;
-                imp.maxTextureSize = 2048;
+                imp.maxTextureSize = max;
                 imp.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
@@ -108,7 +110,39 @@ namespace JuegoDeMiedo.EditorTools
             }
             Fill(mat, LoadTex(prefix + "_diff_" + res + ".jpg"), LoadTex(prefix + "_nor_gl_" + res + ".jpg", true),
                 Mask(prefix + "_mask_" + res + ".png", prefix + "_arm_" + res + ".jpg", null, null), tint, 1f, 1f);
+            // Hojas de plantas: la silueta viene en una imagen aparte
+            var cut = CutOut(prefix, res);
+            if (cut != null)
+            {
+                mat.SetTexture("_BaseMap", cut);
+                mat.SetFloat("_AlphaClip", 1f);
+                mat.SetFloat("_Cutoff", 0.45f);
+                mat.SetFloat("_Cull", 0f);
+                mat.EnableKeyword("_ALPHATEST_ON");
+                mat.renderQueue = (int)RenderQueue.AlphaTest;
+            }
             return mat;
+        }
+
+        static Texture2D CutOut(string prefix, string res)
+        {
+            string a = prefix + "_alpha_" + res + ".jpg", outPath = prefix + "_recorte_" + res + ".png";
+            if (!File.Exists(a) || !File.Exists(prefix + "_diff_" + res + ".jpg")) return null;
+            if (!File.Exists(outPath))
+            {
+                var c = new Texture2D(2, 2, TextureFormat.RGB24, false); c.LoadImage(File.ReadAllBytes(prefix + "_diff_" + res + ".jpg"));
+                var m = new Texture2D(2, 2, TextureFormat.RGB24, false); m.LoadImage(File.ReadAllBytes(a));
+                var cp = c.GetPixels32(); var mp = m.GetPixels32();
+                int holes = 0;
+                foreach (var p in mp) if (p.r < 100) holes++;
+                if (holes < mp.Length / 50 || cp.Length != mp.Length) return null;
+                for (int i = 0; i < cp.Length; i++) cp[i].a = mp[i].r;
+                var o = new Texture2D(c.width, c.height, TextureFormat.RGBA32, false);
+                o.SetPixels32(cp);
+                File.WriteAllBytes(outPath, o.EncodeToPNG());
+                AssetDatabase.ImportAsset(outPath);
+            }
+            return LoadTex(outPath);
         }
 
         // ---------- Colocar ----------
@@ -138,6 +172,7 @@ namespace JuegoDeMiedo.EditorTools
                     // Los que no tienen textura propia (vidrios, globo) los viste quien lo coloca
                     string n = mats[i] != null ? mats[i].name : model;
                     if (File.Exists(dir + n + "_diff_" + res + ".jpg")) mats[i] = ModelMat(n, dir + n, res, Color.white);
+                    else if (n.EndsWith("_glass") && !n.Contains("ceiling")) mats[i] = Glass();
                 }
                 r.sharedMaterials = mats;
             }
@@ -211,6 +246,8 @@ namespace JuegoDeMiedo.EditorTools
             mat.renderQueue = (int)RenderQueue.Transparent;
             mat.SetColor("_BaseColor", new Color(0.6f, 0.7f, 0.75f, 0.06f));
             mat.SetFloat("_Smoothness", 0.95f);
+            mat.SetFloat("_SpecularHighlights", 0f); // sin la mancha blanca de cada foco
+            mat.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
             EditorUtility.SetDirty(mat);
             return mat;
         }

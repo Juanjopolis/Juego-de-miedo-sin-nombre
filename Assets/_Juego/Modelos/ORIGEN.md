@@ -4,6 +4,6 @@ Todo es CC0 (dominio público): se puede usar gratis, modificar y publicar, sin 
 
 - `Modelos/PolyHaven`: https://polyhaven.com/models. Cada carpeta tiene el nombre del modelo en la página.
 - `Texturas/AmbientCG`: https://ambientcg.com. Cada carpeta tiene el nombre de la textura en la página.
-- `Modelos/Generados`: hechos por código en el editor (la mano de Luis, en `Editor/ManoLuis.cs`).
+- `Modelos/Generados`: hechos por código en el editor, sin nada bajado: la mano de Luis (`Editor/ManoLuis.cs`), su cuerpo para el espejo (`Editor/CuerpoLuis.cs`), la cara de la ventana (`Editor/FiguraVentana.cs`) y los sanitarios, la campera del abuelo y la guitarra (`Editor/CasaBuilder.Muebles.cs` y `CasaBuilder.PlantaBaja.cs`, con `Editor/Escultura.cs`).
 
 Los archivos `*_mask_*.png` y `*_Mask.png` los arma `Editor/ModelosReales.cs` juntando brillo, metal y sombra en una sola imagen.
