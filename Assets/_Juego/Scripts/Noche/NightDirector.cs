@@ -1543,7 +1543,7 @@ namespace JuegoDeMiedo
             refs.momDoor.locked = false;
             refs.gordito.Show(false);
             // Luz de día nublado en toda la casa (la escena se vuelve a cargar al salir al menú)
-            RenderSettings.ambientLight = new Color(0.3f, 0.31f, 0.33f);
+            RenderSettings.ambientLight = new Color(0.55f, 0.56f, 0.58f);
             RenderSettings.fog = false;
             P.playerCamera.backgroundColor = new Color(0.62f, 0.68f, 0.75f);
             foreach (var l in FindObjectsByType<Light>())
