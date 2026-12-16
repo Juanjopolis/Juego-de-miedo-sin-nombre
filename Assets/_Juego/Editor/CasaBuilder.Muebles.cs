@@ -340,7 +340,7 @@ namespace JuegoDeMiedo.EditorTools
             Plafon("Foco_Bano", bath, new Vector3(4.6f, UP + CH, 2f), out var bulb);
             var light = PointLight("Luz_Bano", new Vector3(4.6f, UP + CH - 0.3f, 2f), new Color(0.95f, 0.97f, 1f), 1.8f, 5f, true, bath);
             r.bathSwitch = Switch("Llave_Bano", new Vector3(3.95f, UP + 1.3f, 4f + T / 2 + 0.02f), "el baño", new[] { light }, new[] { bulb });
-            PointLight("Relleno_Bano", new Vector3(4.6f, UP + 2.0f, 2f), new Color(0.6f, 0.65f, 0.8f), 0.4f, 4f, false, bath);
+            FillLight("Relleno_Bano", new Vector3(4.6f, UP + 2.4f, 2f), new Color(0.6f, 0.65f, 0.8f), 0.4f, 4f, bath);
 
             // Baño de mamá
             const float s0 = 8.2f + T / 2;
@@ -351,7 +351,7 @@ namespace JuegoDeMiedo.EditorTools
             RealMirror(suite, new Vector3(s0 + 0.024f, UP + 1.5f, 0.55f), 180, 0.44f, 0.6f, "Espejo_Suite");
             Shape("Toallero", suite, new Vector3(9.99f, UP + 1.25f, 1.15f), Formas.Tube(0.008f, new(0, 0, -0.22f), new(-0.055f, 0, -0.215f), new(-0.065f, 0, -0.19f), new(-0.065f, 0, 0.19f), new(-0.055f, 0, 0.215f), new(0, 0, 0.22f)), chrome);
             Shape("Toalla_Mama", suite, new Vector3(9.912f, UP + 1.0f, 1.15f), Formas.HangingCloth(2, 1.1f, 1.4f, 0.6f), curtainLight, new Vector3(0, 180, 0)).transform.localScale = new Vector3(0.045f, 0.54f, 0.32f);
-            PointLight("Relleno_Suite", new Vector3(9.1f, UP + 2.2f, 0.9f), new Color(0.55f, 0.62f, 0.85f), 0.35f, 3f, false, suite);
+            FillLight("Relleno_Suite", new Vector3(9.1f, UP + 2.2f, 0.9f), new Color(0.55f, 0.62f, 0.85f), 0.35f, 3f, suite);
         }
 
         // =====================================================================
@@ -437,7 +437,7 @@ namespace JuegoDeMiedo.EditorTools
             Picture(mom, 2, new Vector3(x0 + 0.002f, UP + 1.75f, 2.65f), 90, 1.0f);
             Plafon("Foco_Mama", mom, new Vector3(7.8f, UP + CH, 2.6f), out var off);
             off.sharedMaterial = m.White; // apagado: mamá duerme
-            PointLight("Relleno_Mama", new Vector3(7.5f, UP + 2.2f, 2.5f), new Color(0.55f, 0.62f, 0.85f), 1.15f, 7f, false, mom);
+            FillLight("Relleno_Mama", new Vector3(7.9f, UP + 2.5f, 2.9f), new Color(0.55f, 0.62f, 0.85f), 1.15f, 7f, mom);
             Skirting(mom, false, x0, 1f, UP, 0f, 4f - T / 2);
             Skirting(mom, true, 4f - T / 2, -1f, UP, x0, 8.93f);
             Skirting(mom, true, 0f, 1f, UP, x0, 8.2f - T / 2);

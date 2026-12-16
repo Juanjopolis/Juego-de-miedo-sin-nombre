@@ -448,6 +448,20 @@ namespace JuegoDeMiedo.EditorTools
             return l;
         }
 
+        /// <summary>
+        /// La poca luz que deja ver con todo apagado. Va de arriba hacia abajo: si alumbra el techo,
+        /// parece que la lámpara estuviera prendida.
+        /// </summary>
+        static Light FillLight(string name, Vector3 pos, Color color, float intensity, float range, Transform parent)
+        {
+            var l = PointLight(name, pos, color, intensity * 3.2f, range * 1.2f, false, parent);
+            l.type = LightType.Spot;
+            l.spotAngle = 168f;
+            l.innerSpotAngle = 70f;
+            l.transform.rotation = Quaternion.Euler(90, 0, 0);
+            return l;
+        }
+
         static ZoneTrigger Zone(string name, Vector3 min, Vector3 max)
         {
             var go = new GameObject("Zona_" + name);
@@ -467,7 +481,7 @@ namespace JuegoDeMiedo.EditorTools
         {
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.09f, 0.095f, 0.13f);
+            RenderSettings.ambientLight = new Color(0.155f, 0.165f, 0.22f);
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
             RenderSettings.reflectionIntensity = 0.15f;
             RenderSettings.fog = true;
@@ -1095,7 +1109,7 @@ namespace JuegoDeMiedo.EditorTools
             var bulb = HangingLamp(g, 2.5f, 2.5f, CH, 0.55f);
             var l = PointLight("Luz_Cocina", new Vector3(2.5f, CH - 0.3f, 2.5f), new Color(1f, 0.95f, 0.85f), 3.5f, 8f, true, g);
             r.kitchenSwitch = Switch("Llave_Cocina", new Vector3(2.4f, 1.3f, 5f - T / 2 - 0.02f), "la cocina", new[] { l }, new[] { bulb });
-            PointLight("Relleno_Cocina", new Vector3(2.5f, 2.2f, 3.5f), new Color(0.5f, 0.55f, 0.75f), 0.45f, 6f, false, g);
+            FillLight("Relleno_Cocina", new Vector3(2.5f, 2.5f, 3.2f), new Color(0.5f, 0.55f, 0.75f), 0.45f, 6f, g);
             r.kitchenBehindPoint = Point("Mama_Atras", Vector3.zero, 0, g);
         }
 
@@ -1117,7 +1131,7 @@ namespace JuegoDeMiedo.EditorTools
             var dbulb = HangingLamp(d, 7.5f, 2.5f, CH, 0.72f);
             var dl = PointLight("Luz_Comedor", new Vector3(7.5f, CH - 0.3f, 2.5f), new Color(1f, 0.88f, 0.7f), 3f, 8f, true, d);
             r.diningSwitch = Switch("Llave_Comedor", new Vector3(9.8f, 1.3f, 5f - T / 2 - 0.02f), "el comedor", new[] { dl }, new[] { dbulb });
-            PointLight("Relleno_Comedor", new Vector3(7.5f, 2.2f, 2.5f), new Color(0.55f, 0.6f, 0.8f), 0.45f, 6f, false, d);
+            FillLight("Relleno_Comedor", new Vector3(8.1f, 2.5f, 2.9f), new Color(0.55f, 0.6f, 0.8f), 0.45f, 6f, d);
 
             var lv = Group("Living");
             FurnishLiving(lv);
@@ -1145,7 +1159,7 @@ namespace JuegoDeMiedo.EditorTools
             var lbulb = HangingLamp(lv, 4f, 9.5f, CH, 0.62f);
             var ll = PointLight("Luz_Living", new Vector3(4f, CH - 0.3f, 9.5f), new Color(1f, 0.9f, 0.75f), 4.5f, 11f, true, lv);
             r.livingSwitch = Switch("Llave_Living", new Vector3(6.5f, 1.3f, 11f - T / 2 - 0.02f), "el living", new[] { ll }, new[] { lbulb });
-            PointLight("Relleno_Living", new Vector3(4f, 2.2f, 8.5f), new Color(0.55f, 0.6f, 0.82f), 0.9f, 9f, false, lv);
+            FillLight("Relleno_Living", new Vector3(4f, 2.5f, 8.2f), new Color(0.55f, 0.6f, 0.82f), 0.9f, 9f, lv);
         }
 
         // ---------- Afuera, clima ----------
@@ -1341,9 +1355,12 @@ namespace JuegoDeMiedo.EditorTools
         static void BuildRoomLights(CasaRefs r)
         {
             var g = Group("Rellenos");
-            var a = PointLight("Relleno_Luis", new Vector3(1.9f, UP + 2.3f, 2.1f), new Color(0.55f, 0.62f, 0.85f), 1.25f, 7f, false, g);
-            PointLight("Relleno_Espejo", new Vector3(3.25f, UP + 1.95f, 2.62f), new Color(0.6f, 0.66f, 0.85f), 0.3f, 2.6f, false, g); // para que Luis se vea en el espejo
-            var b = PointLight("Relleno_Pasillo", new Vector3(5f, UP + 1.8f, 4.7f), new Color(0.55f, 0.6f, 0.82f), 0.5f, 7f, false, g);
+            var a = FillLight("Relleno_Luis", new Vector3(2.0f, UP + 2.5f, 2.9f), new Color(0.55f, 0.62f, 0.85f), 1.25f, 7f, g);
+// Para que Luis se vea en el espejo: alumbra hacia la pieza, no a la pared
+            var mirrorFill = FillLight("Relleno_Espejo", new Vector3(3.3f, UP + 1.9f, 2.62f), new Color(0.6f, 0.66f, 0.85f), 0.22f, 2.4f, g);
+            mirrorFill.spotAngle = 120f;
+            mirrorFill.transform.rotation = Quaternion.Euler(20, 270, 0);
+            var b = FillLight("Relleno_Pasillo", new Vector3(5f, UP + 2.4f, 4.7f), new Color(0.55f, 0.6f, 0.82f), 0.5f, 7f, g);
             var c = PointLight("Relleno_Escalera", new Vector3(6.6f, 2.5f, 7.5f), new Color(0.55f, 0.6f, 0.82f), 0.4f, 5f, false, g);
             r.fillLights = new[] { a, b, c };
         }

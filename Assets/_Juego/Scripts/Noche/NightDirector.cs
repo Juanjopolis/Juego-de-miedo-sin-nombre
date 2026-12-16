@@ -1603,7 +1603,7 @@ namespace JuegoDeMiedo
             yield return Wait(Subtitles.Say("Mariana", "<i>(llora)</i>", 4f) + 1f);
 
             // Deja el celular en la mesa, prendido, y se va
-            Vector3 table = new Vector3(8.1f, 0.767f, 2.9f);
+            Vector3 table = new Vector3(7.87f, 0.761f, 2.5f); // sobre el borde de la mesa, entre las dos sillas
             m.Face(table);
             yield return Wait(0.5f);
             momPhone.SetParent(tableParent, true);

@@ -89,6 +89,15 @@ namespace JuegoDeMiedo.EditorTools
             var lamp = GameObject.Find("Luz_Lamparita").GetComponent<Light>();
             lamp.enabled = false;
             At("luis_9_oscuro", new Vector3(1.05f, 3.85f, 0.28f), new Vector3(4, 12, 0));
+            At("noche_0_carga", new Vector3(1.05f, 3.85f, 0.28f), new Vector3(-25, 12, 0));
+            At("noche_1_acostado", new Vector3(1.05f, 3.85f, 0.28f), new Vector3(-25, 12, 0));
+            At("noche_2_pieza", new Vector3(2.8f, 4.6f, 3.6f), new Vector3(8, 205, 0));
+            At("noche_3_pasillo", new Vector3(1.2f, 4.6f, 4.75f), new Vector3(4, 90, 0));
+            At("noche_4_cocina", new Vector3(4.4f, 1.6f, 4.3f), new Vector3(6, 230, 0));
+            At("noche_5_comedor", new Vector3(9.3f, 1.6f, 4.4f), new Vector3(6, 215, 0));
+            At("noche_6_living", new Vector3(8.6f, 1.6f, 9.2f), new Vector3(6, 262, 0));
+            At("noche_7_mama", new Vector3(9.2f, 4.6f, 3.8f), new Vector3(8, 225, 0));
+            At("noche_8_bano", new Vector3(5.1f, 4.55f, 3.3f), new Vector3(8, 205, 0));
             // La ventana desde la cama, con la cortina cerrada: la cara y después la rama
             var curtain = Object.FindAnyObjectByType<CasaRefs>().curtain;
             curtain.cloth.localPosition = curtain.closedLocalPos;

@@ -329,7 +329,7 @@ namespace JuegoDeMiedo
                 if (i is InteractableHook || (i is Bed && P.IsLying)) continue;
                 if (Vector3.Distance(i.transform.position, P.transform.position) < 5f) near.Add(i);
             }
-            if (near.Count == 0 || (P.IsLying && !P.CanGetUp)) yield break;
+            if (near.Count == 0 || P.Seated || (P.IsLying && !P.CanGetUp)) yield break;
             var target = near[dice.Next(near.Count)];
             Log("(torpe) toca " + target.name);
             int before = problems;

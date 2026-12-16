@@ -135,13 +135,13 @@ namespace JuegoDeMiedo.EditorTools
             }
             Twig(new Vector3(-0.42f, 4.2f, 2.2f), new Vector3(-0.3f, 4.2f, 2.3f), Eyes, 0.012f, 0.005f);
             // La luna le da de lleno: se tiene que ver bien que era una rama
-            var moon = new GameObject("Luz_De_Luna_En_La_Rama").AddComponent<Light>();
+            var moon = new GameObject("Luna_En_La_Rama").AddComponent<Light>();
             moon.transform.SetParent(root, false);
-            moon.transform.position = new Vector3(-0.75f, 4.45f, 1.7f);
+            moon.transform.position = new Vector3(-0.22f, 4.75f, 1.75f);
             moon.type = LightType.Point;
             moon.color = new Color(0.6f, 0.7f, 1f);
-            moon.intensity = 2.6f;
-            moon.range = 1.7f;
+            moon.intensity = 1.2f;
+            moon.range = 1.3f;
             moon.shadows = LightShadows.None;
             return root.gameObject;
         }
