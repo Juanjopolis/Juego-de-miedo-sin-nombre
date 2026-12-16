@@ -1429,8 +1429,10 @@ namespace JuegoDeMiedo.EditorTools
             camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             camGo.AddComponent<AudioListener>();
 
+            var hands = new GameObject("Manos").AddComponent<HandsClear>().transform;
+            hands.SetParent(camGo.transform, false);
             var hand = new GameObject("Mano").transform;
-            hand.SetParent(camGo.transform, false);
+            hand.SetParent(hands, false);
 
             r.player = playerGo.AddComponent<PlayerController>();
             r.player.playerCamera = cam;
@@ -1445,7 +1447,7 @@ namespace JuegoDeMiedo.EditorTools
 
             // Celular
             var phone = new GameObject("Celular").transform;
-            phone.SetParent(cam.transform, false);
+            phone.SetParent(hands, false);
             var body = Shape("Cuerpo", phone, Vector3.zero, Formas.Rounded(new Vector3(0.073f, 0.151f, 0.0082f), 0.0038f), m.Phone);
             body.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
             var screen = Box("Pantalla", phone, new Vector3(0, 0, -0.0042f), new Vector3(0.066f, 0.142f, 0.0005f), m.PhoneScreen, false, false);

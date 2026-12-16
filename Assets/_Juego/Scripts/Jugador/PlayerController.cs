@@ -70,6 +70,8 @@ namespace JuegoDeMiedo
 
         /// <summary>Sentado a la mesa: mira pero no camina.</summary>
         public bool Seated { get; set; }
+        /// <summary>¿Está tratando de caminar? (aunque algo lo frene).</summary>
+        public bool IsPushing { get; private set; }
         const float seatedEyeHeight = 1.14f;
 
         void Awake()
@@ -125,6 +127,7 @@ namespace JuegoDeMiedo
                 if (Inp.Held(Key.A)) move.x -= 1f;
                 move = Vector2.ClampMagnitude(move, 1f);
             }
+            IsPushing = move.sqrMagnitude > 0.1f;
 
             float speed = crouching ? crouchSpeed : (Inp.Held(Key.LeftShift) ? fastSpeed : walkSpeed);
             Vector3 horizontal = (transform.right * move.x + transform.forward * move.y) * speed;

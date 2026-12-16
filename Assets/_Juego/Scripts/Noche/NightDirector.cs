@@ -1498,6 +1498,7 @@ namespace JuegoDeMiedo
             var m = refs.mariana;
             m.Show(true);
             m.Place(new Vector3(9.35f, 3f, 3.1f), 0f);
+            Candle.Give(m.transform, new Vector3(0.2f, 1.12f, 0.36f)); // sigue cortada la luz
             StartCoroutine(OpenAfter(refs.momDoor, 0.7f));
             yield return P.GuideTo(new Vector3(9.4f, 3f, 4.75f), m.transform.position + Vector3.up * 1.5f, 1.2f);
             yield return Wait(0.8f);

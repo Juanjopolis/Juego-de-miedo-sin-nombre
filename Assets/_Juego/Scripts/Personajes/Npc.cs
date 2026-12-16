@@ -22,6 +22,7 @@ namespace JuegoDeMiedo
         float faceYaw = float.NaN;
         float gait, gaitAmount, stepTimer;
         bool walking, lying;
+        float pushed;           // cuánto hace que Luis quiere pasar por donde está parado
         static PlayerController player;
 
         void Awake()
@@ -171,6 +172,7 @@ namespace JuegoDeMiedo
                 transform.rotation = Quaternion.Euler(0, y, 0);
                 if (Mathf.Abs(Mathf.DeltaAngle(y, faceYaw)) < 0.5f) faceYaw = float.NaN;
             }
+            if (!walking && !lying) LetPass();
             // Balanceo al caminar y respiración quieto
             gaitAmount = Mathf.MoveTowards(gaitAmount, walking ? 1f : 0f, Time.deltaTime * 4f);
             gait += Time.deltaTime * walkSpeed * 5.2f;
@@ -188,6 +190,25 @@ namespace JuegoDeMiedo
                     GameAudio.PlayAt(SynthSounds.Get(wood ? "paso_madera" : "paso"), transform.position, SoundCategory.Efectos, 0.22f, 1f, Random.Range(0.85f, 0.98f));
                 }
             }
+        }
+
+        /// <summary>Parado en un lugar angosto no puede encerrar a Luis: si él insiste en pasar, lo deja.</summary>
+        void LetPass()
+        {
+            if (player == null) player = FindAnyObjectByType<PlayerController>();
+            if (player == null) return;
+            Vector3 to = player.transform.position - transform.position;
+            to.y = 0;
+            float d = to.magnitude;
+            if (d > 0.8f)
+            {
+                if (pushed > 0f) SetSolid(true);
+                pushed = 0f;
+                return;
+            }
+            if (pushed >= 0.5f) { SetSolid(false); return; } // ya lo está dejando pasar
+            if (player.IsPushing) pushed += Time.deltaTime;
+            if (pushed >= 0.5f) SetSolid(false);
         }
 
         /// <summary>Se da vuelta para mirar un punto (de a poco, o de golpe si recién aparece).</summary>

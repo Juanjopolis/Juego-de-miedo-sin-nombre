@@ -137,7 +137,7 @@ namespace JuegoDeMiedo.EditorTools
             var phone = GameObject.Find("Celular")?.transform;
             if (phone != null)
             {
-                var pc = phone.parent.GetComponent<Camera>();
+                var pc = phone.GetComponentInParent<Camera>(true);
                 phone.gameObject.SetActive(true);
                 phone.localPosition = new Vector3(0.11f, -0.09f, 0.3f);
                 phone.localRotation = Quaternion.Euler(-8f, -6f, 0f);

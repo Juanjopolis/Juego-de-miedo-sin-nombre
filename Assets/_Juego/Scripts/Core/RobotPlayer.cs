@@ -545,6 +545,7 @@ namespace JuegoDeMiedo
             {
                 foreach (var p in AimCandidates(target, aim))
                 {
+                    if (P.InputLocked) yield return WaitUnlocked(); // la historia le agarró la cabeza
                     P.LookAtPoint(p);
                     yield return null;
                     yield return null;
