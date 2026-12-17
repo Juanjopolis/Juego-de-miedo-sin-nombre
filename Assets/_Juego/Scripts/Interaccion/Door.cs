@@ -34,6 +34,10 @@ namespace JuegoDeMiedo
 
         /// <summary>La maneja la historia: Luis no la puede tocar.</summary>
         public bool Scripted { get; set; }
+        /// <summary>Si es mayor que 0, al cerrarla queda así de abierta, en grados (la de Luis, para que entre el Gordito).</summary>
+        public float LeaveAjar { get; set; }
+        /// <summary>Avisa cuando Luis la quiso cerrar y la dejó entreabierta.</summary>
+        public event System.Action LeftAjar;
 
         const float PressTime = 0.14f, RattleTime = 0.5f;
         float pressedAt = -9f, rattledAt = -9f, shake;
@@ -65,7 +69,7 @@ namespace JuegoDeMiedo
         bool HookReady(PlayerController player) => overrideHook != null && overrideHook.CanInteract(player);
 
         // Apenas entreabierta, lo primero que uno quiere es abrirla; si no, cerrarla
-        bool WillClose => OpenAmount > 0.35f;
+        bool WillClose => OpenAmount > (LeaveAjar > 0f ? LeaveAjar / Mathf.Abs(openAngle) + 0.02f : 0.35f);
 
         public override string Prompt => overrideHook != null && overrideHook.OnUse != null ? overrideHook.Prompt : (WillClose ? "Cerrar " : "Abrir ") + thing;
 
@@ -83,18 +87,32 @@ namespace JuegoDeMiedo
                 GameAudio.PlayAt(SynthSounds.Get("picaporte"), transform.position + Vector3.up, SoundCategory.Efectos, 0.4f);
                 return;
             }
-            SetOpen(!WillClose);
+            bool close = WillClose;
+            SetOpen(!close);
+            if (close && LeaveAjar > 0f) LeftAjar?.Invoke();
         }
 
         public void SetOpen(bool open, bool sound = true)
         {
             Init();
-            float to = open ? openAngle : 0f;
+            float to = open ? openAngle : Mathf.Sign(openAngle) * LeaveAjar;
             if (Mathf.Approximately(to, targetAngle)) return;
             if (open && IsFullyClosed) pressedAt = Time.time;
             targetAngle = to;
             if (sound) GameAudio.PlayAt(SynthSounds.Get(open ? openSound : closeSound), transform.position + Vector3.up, SoundCategory.Efectos, 0.4f);
         }
+
+        /// <summary>Se mueve de a poco hasta un ángulo (la empuja el gato, el viento...).</summary>
+        public void SwingTo(float angle, string sound = null, float volume = 0.5f)
+        {
+            Init();
+            targetAngle = angle;
+            if (sound != null) GameAudio.PlayAt(SynthSounds.Get(sound), transform.position + Vector3.up, SoundCategory.Efectos, volume, 2.5f);
+        }
+
+        float joltAt = -9f, joltForce;
+        /// <summary>Un golpe del otro lado: la hoja salta en el marco y los picaportes tiemblan.</summary>
+        public void Jolt(float force) { Init(); joltAt = Time.time; joltForce = force; }
 
         /// <summary>Pone la puerta en un ángulo de golpe (al cargar partida).</summary>
         public void SetAngleInstant(float angle)
@@ -140,6 +158,12 @@ namespace JuegoDeMiedo
             foreach (var h in handles) h.localRotation = Quaternion.Euler(0f, 0f, -38f * down);
             // Trabada: la hoja tiembla en el marco
             float s = r < RattleTime ? Mathf.Sin(r * 50f) * 0.45f * (1f - r / RattleTime) : 0f;
+            float j = Time.time - joltAt;
+            if (j < 0.4f)
+            {
+                s += Mathf.Exp(-j * 11f) * Mathf.Cos(j * 75f) * 1.9f * joltForce;
+                foreach (var h in handles) h.localRotation *= Quaternion.Euler(0f, 0f, Mathf.Sin(j * 90f) * 14f * Mathf.Exp(-j * 9f) * joltForce);
+            }
             if (s != shake) { shake = s; Apply(); }
         }
 

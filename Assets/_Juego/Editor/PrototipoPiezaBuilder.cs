@@ -699,10 +699,6 @@ namespace JuegoDeMiedo.EditorTools
             controller.phone = phone;
             controller.flashlight = flash;
             controller.screenGlow = glow;
-            controller.timeText = time;
-            controller.dateText = date;
-            controller.batteryText = battery;
-            controller.flashlightText = torch;
         }
 
         static void AddSceneToBuild(string path)

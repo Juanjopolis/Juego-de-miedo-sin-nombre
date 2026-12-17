@@ -8,7 +8,7 @@ namespace JuegoDeMiedo.EditorTools
     /// <summary>Terminaciones de toda la casa (marcos, zócalos, ventanas, cortinas), baños, pieza de mamá y pasillo.</summary>
     public static partial class CasaBuilder
     {
-        static Material loza, chrome, tileFloor, tileWall, tileSplash, granite, cabinet, rug, curtainLight, glassware, rubber, leather, bone, quilt;
+        static Material loza, chrome, tileFloor, tileWall, tileSplash, granite, cabinet, rug, curtainLight, glassware, rubber, leather, bone, quilt, denim;
 
         static void FurnitureMats()
         {
@@ -33,6 +33,8 @@ namespace JuegoDeMiedo.EditorTools
             curtainLight.SetFloat("_Cull", 0f);
             quilt = Tex("Cubrecama_Mama", "Fabric030", new Color(0.72f, 0.5f, 0.5f), 0.5f);
             quilt.SetFloat("_Cull", 0f);
+            denim = Tex("Jean", "Fabric030", new Color(0.3f, 0.42f, 0.78f), 0.22f);
+            denim.SetFloat("_Cull", 0f);
             glassware = ModelosReales.Glass();
             rubber = Mats.Make("Goma_Negra", new Color(0.02f, 0.02f, 0.02f), 0.25f);
             bone = Mats.Make("Plastico_Blanco", new Color(0.82f, 0.81f, 0.77f), 0.6f);
@@ -143,11 +145,12 @@ namespace JuegoDeMiedo.EditorTools
             ModelosReales.Swap(go, n + "_glass", ModelosReales.Glass());
         }
 
-        static void Standing(Transform g, int kind, Vector3 pos, float yaw, float scale)
+        static GameObject Standing(Transform g, int kind, Vector3 pos, float yaw, float scale)
         {
             string n = "standing_picture_frame_0" + kind;
             var go = ModelosReales.Place(n, "1k", g, pos, yaw, Vector3.one * scale);
             ModelosReales.Swap(go, n + "_glass", ModelosReales.Glass());
+            return go;
         }
 
         static Faucet Tap(Transform g, Vector3 pos, float height, float reach, float fall = 0.2f, bool usable = false)
@@ -460,8 +463,11 @@ namespace JuegoDeMiedo.EditorTools
             momCurtain.cloth = Shape("Tela", mcurt, Vector3.zero, TurnedCloth(), m.Curtain).transform;
             momCurtain.openLocalPos = new Vector3(-0.72f, 1.25f, 0.0f);
             momCurtain.openLocalScale = new Vector3(0.35f, 2.2f, 0.1f);
-            momCurtain.closedLocalPos = new Vector3(0f, 1.25f, 0.0f);
-            momCurtain.closedLocalScale = new Vector3(1.75f, 2.2f, 0.09f);
+            momCurtain.closedLocalPos = new Vector3(0.05f, 1.25f, 0.0f);
+            momCurtain.closedLocalScale = new Vector3(1.5f, 2.2f, 0.09f);
+            // Con el viento queda corrida: libre de la cómoda (a la derecha) y de la hoja abierta (a la izquierda)
+            momCurtain.windLocalPos = new Vector3(-0.06f, 1.25f, 0.03f);
+            momCurtain.windLocalScale = new Vector3(0.95f, 2.2f, 0.12f);
             momCurtain.isClosed = true;
             r.momCurtain = momCurtain;
 

@@ -16,7 +16,27 @@ namespace JuegoDeMiedo
                 SoundCategory.Musica => GameSettings.MusicVolume,
                 _ => GameSettings.EffectsVolume, // Efectos y Sustos comparten el control de "Efectos"
             };
-            return GameSettings.MasterVolume * cat;
+            float duck = category == SoundCategory.Sustos || category == SoundCategory.Voces ? 1f : Ducking;
+            return GameSettings.MasterVolume * cat * duck;
+        }
+
+        static float duckDepth = 1f, duckStart = -99f, duckHold, duckRelease = 1f;
+
+        /// <summary>Baja de golpe todo menos los sustos y las voces: el silencio de antes hace que el susto pegue más.</summary>
+        public static void Duck(float depth, float hold, float release)
+        {
+            duckDepth = depth; duckStart = Time.time; duckHold = hold; duckRelease = Mathf.Max(0.01f, release);
+        }
+
+        static float Ducking
+        {
+            get
+            {
+                float t = Time.time - duckStart;
+                if (t < 0f || t > duckHold + duckRelease) return 1f;
+                if (t < 0.12f) return Mathf.Lerp(1f, duckDepth, t / 0.12f);
+                return t < duckHold ? duckDepth : Mathf.Lerp(duckDepth, 1f, (t - duckHold) / duckRelease);
+            }
         }
 
         /// <summary>Sonido en un punto del mundo (3D).</summary>

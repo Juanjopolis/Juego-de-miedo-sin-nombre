@@ -8,6 +8,7 @@ namespace JuegoDeMiedo.EditorTools
     public static partial class CasaBuilder
     {
         static float sofaSeat = 0.45f;
+        static Transform dinnerSet;
 
         /// <summary>Pieza torneada dibujada de adentro hacia afuera (tazas, platos, perillas).</summary>
         static Mesh Cup(params Vector2[] profile)
@@ -199,26 +200,25 @@ namespace JuegoDeMiedo.EditorTools
             Chair(8.3f, 2.05f, 270, true);
             Chair(8.3f, 2.95f, 270, true);
 
-            // La mesa servida
+            // La mesa servida (todo junto, para que mamá la pueda levantar)
+            dinnerSet = Group("Mesa_Servida", d);
+            var table = d;
+            d = dinnerSet;
             var glass = GlassMesh();
-            Shape("Plato_Mama", d, new Vector3(7.5f, 0.755f, 3.1f), PlateMesh(), loza);
+            Noodles(Shape("Plato_Mama", d, new Vector3(7.5f, 0.755f, 3.1f), PlateMesh(), loza).transform, 2, 0.75f);
             foreach (var (x, z) in new[] { (7.68f, 1.95f), (7.32f, 3.12f) })
                 Shape("Vaso", d, new Vector3(x, 0.755f, z), glass, glassware);
             foreach (var (x, z) in new[] { (7.3f, 1.92f), (7.7f, 3.1f) })
             {
                 Shape("Servilleta", d, new Vector3(x, 0.757f, z), Formas.Rounded(new Vector3(0.1f, 0.003f, 0.17f), 0.0012f), m.Socks, new Vector3(0, 3f, 0));
-                foreach (float off in new[] { -0.018f, 0.018f })
-                    Shape("Cubierto", d, new Vector3(x + off, 0.762f, z), Formas.Tube(0.004f, new(0, 0, -0.08f), new(0, 0.002f, 0), new(0, 0.001f, 0.085f)), chrome);
+                foreach (float off in new[] { -0.02f, 0.02f }) Cutlery(d, new Vector3(x + off, 0.7605f, z), off < 0);
             }
             Shape("Jarra", d, new Vector3(7.62f, 0.755f, 2.55f), Cup(new(0.001f, 0.01f), new(0.05f, 0.01f), new(0.062f, 0.05f), new(0.058f, 0.12f), new(0.04f, 0.18f), new(0.045f, 0.22f), new(0.048f, 0.22f), new(0.044f, 0.18f), new(0.062f, 0.12f), new(0.066f, 0.05f), new(0.053f, 0f), new(0.001f, 0f)), glassware);
             ModelosReales.Place("wicker_basket_01", "1k", d, new Vector3(7.36f, 0.755f, 2.5f), 75, Vector3.one * 0.7f);
             Bread(d, new Vector3(7.33f, 0.79f, 2.46f), 15); Bread(d, new Vector3(7.39f, 0.79f, 2.54f), 60);
 
-            // Restos de la cena
-            var sauce = MakeMat("Salsa", new Color(0.28f, 0.06f, 0.02f), 0.75f);
-            foreach (var (x, z) in new[] { (7.53f, 1.9f), (7.47f, 3.12f) })
-                for (int i = 0; i < 5; i++)
-                    Sphere("Resto", d, new Vector3(x + Mathf.Sin(i * 2.4f) * 0.035f, 0.763f, z + Mathf.Cos(i * 1.9f) * 0.03f), new Vector3(0.035f - i * 0.004f, 0.006f, 0.022f + i * 0.004f), sauce);
+            foreach (var t in dinnerSet.GetComponentsInChildren<Transform>()) t.gameObject.isStatic = false;
+            d = table;
 
             // Vitrina de la abuela contra la pared de la cocina
             ModelosReales.Place("vintage_cabinet_01", "2k", d, new Vector3(5f + T / 2 + 0.235f, 0, 1.95f), 90, new Vector3(0.85f, 0.92f, 0.82f));
@@ -279,12 +279,20 @@ namespace JuegoDeMiedo.EditorTools
                 if (ys.Count == 0 || ys[ys.Count - 1] - y > 0.15f) ys.Add(y);
             Debug.Log("[Batch] Biblioteca: " + string.Join(" ", ys.ConvertAll(y => y.ToString("F2"))));
             float Y(int i) => ys[Mathf.Clamp(i, 0, ys.Count - 1)];
-            var bk = ModelosReales.Place("book_encyclopedia_set_01", "1k", lv, new Vector3(sx - 0.2f, Y(1), 6.0f), 270, Vector3.one * 0.95f);
-            ModelosReales.Remove(bk, n => int.Parse(n.Substring(n.Length - 2)) > 5);
-            var bk2 = ModelosReales.Place("book_encyclopedia_set_01", "1k", lv, new Vector3(sx - 0.2f, Y(2), 6.3f), 270, Vector3.one * 0.95f);
-            ModelosReales.Remove(bk2, n => int.Parse(n.Substring(n.Length - 2)) > 5);
+            // Cada cosa en su cubículo (tres columnas), sin asomarse por los costados
+            const float depth = 0.3f, wide = 0.3f;
+            void Books(int level, float z, System.Predicate<int> outside)
+            {
+                var b = ModelosReales.Place("book_encyclopedia_set_01", "1k", lv, new Vector3(sx - 0.2f, Y(level), z), 270, Vector3.one * 0.95f);
+                ModelosReales.Remove(b, n => outside(int.Parse(n.Substring(n.Length - 2))));
+                Tuck(b, sx - 0.17f, Y(level), z, depth, 0.3f, wide);
+            }
+            Books(1, 6.09f, k => k > 6);
+            Books(2, 6.45f, k => k <= 6 || k > 13);
+            Books(2, 6.81f, k => k > 4);
+            if (ys.Count > 3) Books(3, 6.09f, k => k <= 9);
             ModelosReales.Place("ceramic_vase_01", "1k", lv, new Vector3(sx - 0.19f, Y(0), 6.2f), 0, Vector3.one * 0.7f);
-            Standing(lv, 1, new Vector3(sx - 0.2f, Y(1), 6.83f), 260, 0.9f);
+            Tuck(Standing(lv, 1, new Vector3(sx - 0.2f, Y(1), 6.81f), 260, 0.9f), sx - 0.2f, Y(1), 6.81f, depth, 0.28f, 0.26f);
             ModelosReales.Place("potted_plant_04", "1k", lv, new Vector3(sx - 0.19f, Y(0), 6.72f), 120, Vector3.one);
 
             // Cajonera del otro lado, con velador y foto

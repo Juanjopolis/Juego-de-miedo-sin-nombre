@@ -1,0 +1,147 @@
+puerta_puno|DOOR KNOCK Bathroom A, Wood, Heavy, Fist
+puerta_hit5|Door,Wood,Bathroom,Exterior POV,Hit,Pound
+puerta_heavy|Knocking On Heavy Door 1
+puerta_swing|EFX INT Door Bang Wood Swing Broken
+puerta_slam3|Door Slams, Impacts, 3_Rogue
+puerta_trailer|PM_HD_Designed_45 Doors
+puerta_horror|PM_HD_Designed_01 Doors
+puerta_dormitorio|HOUSE DOOR Bedroom Wood O_C
+puerta_hogar|door-household creaks squeaks 06
+puerta_chirrido|Creepy Door, Slow Creak_03
+puerta_wood03|SQUEAKS AND CREAKS TWO 136 Wood Door
+picaporte|OLD STUFF_Doorknob_Creaking_05
+picaporte2|Cabin,frontdoor,deadbolt
+thud10|IMPACT_LOW_THUD_10
+thud|10 Hit Deep Thud
+hammer|HORROR - Hammer Impact, huge
+madera_dark|Wooden Hit, Dark, Heavy Hit
+vidrio_puerta|Glass Frontdoor Knock
+vidrio_rub|CREAKS Window Rubs 02
+vidrio_pint|Glass,Pint Glass,Break,Debris
+vidrio_shards|SHARDS \[LD Mono\] 02
+vidrio_shards16|SHARDS \[LD Mono\] 16
+platos|moving_china_plates_002
+taza|MUG_Dull_Wood_Surface_Drop
+bandeja|MUG_Metal_TV_Tray_Drops
+bowl_metal|STFX Metal Bowl scrape
+dishes|Plates Stack In Drainer
+luz_click|light_switch_019
+luz_doble|Wall_Light_Double_Switch_Off
+trueno_cerca|Thunder_Extremely-Close_03
+trueno_cerca2|Thunder_Very-Close_Rain_08
+trueno_crack|Thunder_Crack_Fienup_016
+trueno_lejos|THUN_InsJ_Thunder_Distant_01
+trueno_int|Interior Thunder Rumble_JF
+lluvia_vidrio|RAINInt_Heavy Rain on Window
+lluvia_gotas|Rain, Interior, Window, fat raindrops
+viento_silbido|WIND Apartment, Moderate, Strange Whistling Door Gap
+gota_ducha|Shower start, stop, and dripping
+gota_metal|Rain, Small, Designed, Metal Plate, Asynchronous
+gota_sangre|BloodDrips
+paso_media|SOCKS WOOD DECK FOOTSTEP
+paso_escalera|1879 - Footsteps - Wooden Stairs
+paso_zapatilla|SNEAKER PLASTIC FLOOR MAT
+crujido_piso|Hardwood Floor Creaks Long 01
+crujido_madera|texture_wood_transition_impact_003
+gato31|Fiona 31 meow
+gato63|Fiona 63 meow
+gato14|cat blue meow 14
+gato3|Cat Moew_ 03
+bufido|Creature Hiss 4
+pis|WT PEE_01
+pisada_mojada|creature_footstep_damp_015
+barro|creature_texture_mud_006
+notif|User Interface Notification Bubbles 04
+vibra|Cell Phone Vibrate Alert Normal
+latido1|Heart_Beat_02
+latido2|Heartbeat,Sound Design,Pulse
+latido3|Stethoscope_Chest_Heart_Heartbeat
+respira_susto|Like Got Frightened Intermittent
+respira_tiembla|Breathe Male Fast Shuddering
+respira_12|scared breath 12
+respira_mujer|Breathe, Growing Panic
+respira_fantasma|Female Ghostly Breath, Reverse
+respira_mal|Breaths,Male,Exhale,Ghost,Evil
+bostezo|Male_ Sleepy Yawn_E
+suspiro|Breath, Surprise, Gasp_UberDuo
+llanto|Weeping Widow
+susurro|whisper_4c
+susurro2|Whisper, Breathe, Language, Short, DRY
+susurro3|Male Ghostly Voice, Hide
+lenguas|SpeakingInTongues
+trago|sipping,slurp,swallow
+reloj|Clock-03_Ticking_Multi_LOOP
+reloj_pie|Old Wall Clock 1920 Chimes
+heladera|kitchen_roomtone_with_refrigerator
+heladera_abre|small_fridge_open_001
+heladera_cierra|Refrigerator - Closing the Door
+canilla|Faucet Running Water 01
+canilla_corta|sink, running, maximum stream
+inodoro|Toilet,Domestic,Flush
+cortina1|Curtains_M_P 03
+cortina2|Curtains_SM_M 03
+tela1|Blanket-Lift_06
+tela2|ClothMovement24
+tela3|shake_clothing_001
+perro|German_Shepherd_t15_Int_Bark_Slow_Distant
+perro2|Dog_small_far_barking_echo
+moto|Scooter_PassBy_06
+foco|Bulb_Impact_03
+fusible|electric_fuse-08
+zumbido|electric_hum_buzz_01
+estatica|Kenwood TK-3107
+radio|Walkie Talkie,Cobra MicroTalk
+grillos|Crickets quiet lime hill 1
+ambiente_pieza|Bedroom, Groundfloor, Doors
+golpe_cuerda|Stinger-String5
+golpe_cello|sick6_stinger_cellone
+golpe_alto|Stinger-High10
+golpe_bajo|Stinger-Low13
+golpe_aliento|Stinger-Breath2
+golpe_dioses|stinger_elder-gods
+golpe_musical|Musical Stinger  19
+golpe_h14|HSFH Stinger 14
+golpe_h15|HSFH Stinger 15_MarkTheChef_Horror.wav|HSFH Stinger 15_MarkTheChef_Horror_Take
+golpe_h22|HSFH Stinger 22
+golpe_mente|Mind Bender Stingers 06
+golpe_zenith|Zenith Stingers_22
+golpe_sine|Sinematic - Stingers_11
+golpe_gong|Cymbal Stinger_Designed
+golpe_mom4|Horror Moment 4
+sube_cuerda|String Riser 13
+sube_secc|StringsSectionRiser
+sube_dist|Disturbing Risers 06
+sube_pierce|Piercing Riser
+sube_para|PARANOIA_RISER_17
+grito1|Horrifying Scream 04
+grito2|Mangled Scream 12
+grito3|Female_Scream_High_03
+grito4|Pig Scream 02
+grito5|Female_Scream_005
+grito6|Female_Scream_Alien_OtherWorldly
+susto_voz|Jumpscare Vocal Aggressive Whisper
+contrabajo_grito|Double Bass, Screech, Scrape
+contrabajo_ball|Double Bass, Bowed, Harmonic, Low, Slide
+contrabajo_baja|Bowed, Slide Down, High Pitch
+platillo|Bowed Cymbal_17Crash_Mids
+platillo2|Bowed Cymbal 2_Highs_Fienup_005
+dron_oscuro|Drone, Dark, Eerie_08
+dron_caldera|EerieBoilerRoom06
+dron_eerie|DSGNErie_Eerie02_
+dron_eerie6|DSGNErie_Eerie06_
+dron_presencia|Ghostly Presence, Angelic
+dron_pulso|AMB  Pulsating breathe
+dron_tema|AMBIENCE_THE_HAUNTING_LOOP
+paso_ente|Eerie Passby 06
+whoosh_f|Ghost_Whoosh_Female_05
+whoosh_m|Ghost_Whoosh_Male_03
+raspa|nails_on_towel_single
+ropa|Jacket Leather Rough Movement
+risa|Female suppressed giggly laughter
+risa2|VO_001_Female_Laugh_03
+cuerpo|bodyfall_Wood_Rustic
+guitarra|guitar_ac_hit_009
+guitarra2|Electric Guitar_Clean_Wah
+piano_creepy|Musical texture_Note_Creepy_B
+microfono|Microphone Movement Noise
+puerta_rattle|DOOR_Closet_rattle_squeak

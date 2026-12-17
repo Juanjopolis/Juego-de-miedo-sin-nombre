@@ -3,9 +3,7 @@ using UnityEngine;
 namespace JuegoDeMiedo
 {
     /// <summary>
-    /// Ambiente de noche hecho por código (grillos + un poco de viento), para no depender
-    /// de archivos de sonido en el prototipo. Cuando tengamos grabaciones reales, se reemplaza
-    /// por un AudioClip normal en el mismo AudioSource.
+    /// Ambiente de noche: la grabación "grillos" (Resources/Sonidos). Si no está, lo arma por código.
     /// </summary>
     [RequireComponent(typeof(AudioSource))]
     public class NightAmbience : MonoBehaviour
@@ -19,7 +17,7 @@ namespace JuegoDeMiedo
         void Start()
         {
             var source = GetComponent<AudioSource>();
-            source.clip = Generate();
+            source.clip = SynthSounds.RecordedOrNull("grillos") ?? Generate();
             source.loop = true;
             source.Play();
         }

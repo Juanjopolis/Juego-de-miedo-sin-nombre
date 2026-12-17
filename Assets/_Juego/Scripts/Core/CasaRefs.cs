@@ -37,6 +37,8 @@ namespace JuegoDeMiedo
         public GameObject peePuddle;
         public ZoneTrigger peeZone;
         public GameObject socksOnFloor;
+        public PiesLuis feet;                  // las piernas vistas desde arriba (escena del pis)
+        public SoundProp underBed;             // mirar abajo de la cama
         public ZoneTrigger luisRoomZone;
         public Transform doorwayRunPathA; // la figura pasa corriendo de A a B por el pasillo
         public Transform doorwayRunPathB;
@@ -91,6 +93,9 @@ namespace JuegoDeMiedo
         public GameObject jacketMan;
         public Transform jacketPoint;
         public InteractableHook plateHook;
+        public GameObject dinnerSet;           // lo que mamá levanta de la mesa
+        public CatFlap catFlap;
+        public GameObject catThings;           // la gatera y el plato del Gordito (a la mañana no están)
         public InteractableHook momPhoneHook;
         public Transform dinnerSeat;
         public Transform momDinnerSeat;

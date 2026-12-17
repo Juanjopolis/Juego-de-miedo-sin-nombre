@@ -143,6 +143,101 @@ namespace JuegoDeMiedo
                 cam.transform.SetPositionAndRotation(new Vector3(1.3f, 4.6f, 2.5f), Quaternion.LookRotation(new Vector3(-3.3f, 0.5f, -0.1f)));
                 yield return Shot(cam, "y_rayo", cam.transform.position, cam.transform.eulerAngles, 3);
             }
+            if (only.IsMatch("z_nuevo"))
+            {
+                only = new Regex("z_|c_");
+                yield return At("z_comida", new Vector3(7.5f, 1.2f, 1.45f), new Vector3(7.5f, 0.77f, 1.95f));
+                yield return At("z_mesa", new Vector3(7.0f, 1.35f, 2.0f), new Vector3(7.5f, 0.77f, 2.8f));
+                yield return At("z_gatera", new Vector3(1.3f, 1.1f, 1.7f), new Vector3(0f, 0.2f, 1.15f));
+                yield return At("z_biblioteca", new Vector3(4.4f, 1.4f, 6.45f), new Vector3(5.7f, 0.85f, 6.45f));
+                yield return At("z_puerta_calle", new Vector3(7.5f, 1.6f, 9.6f), new Vector3(7.5f, 1.5f, 11f));
+                refs.glassShards.SetActive(true);
+                yield return At("z_vidrios", new Vector3(2.5f, 1.2f, 1.9f), new Vector3(2.55f, 0f, 1.05f));
+                yield return At("z_vidrios_cerca", new Vector3(2.55f, 0.5f, 1.45f), new Vector3(2.55f, 0f, 1.05f));
+                var stand = new Vector3(1.28f, 3f, 2.45f);
+                refs.feet.Show(stand, 270f);
+                yield return At("z_pies_secos", stand + Vector3.up * 1.6f, stand + new Vector3(-0.42f, 0.02f, 0f));
+                refs.peePuddle.SetActive(true); refs.feet.SetWet(1f);
+                refs.gordito.gameObject.SetActive(true);
+                refs.gordito.transform.SetPositionAndRotation(new Vector3(0.68f, 3f, 2.45f), Quaternion.Euler(-13f, 275f, 0f));
+                yield return At("z_pies_pis", stand + Vector3.up * 1.6f, stand + new Vector3(-0.42f, 0.02f, 0f));
+                refs.socksOnFloor.SetActive(true);
+                foreach (var b in refs.feet.bare) b.enabled = true;
+                foreach (var b in refs.feet.socks) b.enabled = false;
+                yield return At("z_pies_descalzo", stand + Vector3.up * 1.6f, stand + new Vector3(-0.42f, 0.02f, 0f));
+                refs.feet.Hide();
+                yield return At("z_medias", new Vector3(1.6f, 3.9f, 2.2f), new Vector3(2.0f, 3f, 2.6f));
+                // La casa con la luz cortada
+                foreach (var s in FindObjectsByType<LightSwitch>()) s.SetOn(false);
+                refs.lamp.SetOn(false);
+                yield return At("c_0_pasillo_con_velador", new Vector3(1.2f, 4.6f, 4.75f), new Vector3(9f, 4.2f, 4.75f));
+                yield return At("c_0_escalera_con_velador", new Vector3(6.6f, 4.6f, 4.75f), new Vector3(6.6f, 1.5f, 8.5f));
+                LightSwitch.SetHousePower(false);
+                refs.weather.SetStorm(true, true);
+                yield return new WaitForSeconds(2f);
+                yield return At("c_1_pasillo", new Vector3(1.2f, 4.6f, 4.75f), new Vector3(9f, 4.2f, 4.75f));
+                yield return At("c_2_escalera", new Vector3(6.6f, 4.6f, 4.75f), new Vector3(6.6f, 1.5f, 8.5f));
+                yield return At("c_3_pieza", new Vector3(2.8f, 4.6f, 3.6f), new Vector3(1f, 3.6f, 1f));
+                yield return At("c_4_living", new Vector3(8.6f, 1.6f, 9.2f), new Vector3(2f, 1.2f, 8f));
+                yield return At("c_5_mama", new Vector3(9.2f, 4.6f, 3.8f), new Vector3(7f, 3.8f, 1.5f));
+            }
+            if (only.IsMatch("v_celular"))
+            {
+                // El celular, página por página, acostado y parado
+                only = new Regex("v_");
+                var ph = refs.phone;
+                refs.luisDoor.SetOpen(true, false);
+                foreach (var s in FindObjectsByType<LightSwitch>()) s.SetOn(false);
+                refs.lamp.SetOn(true);
+                refs.player.enabled = true;
+                refs.player.InputLocked = refs.player.MovementLocked = false;
+                refs.player.LieDown(refs.bed, true);
+                ph.ClearChats(); ph.HasPhone = true; ph.Wifi = true;
+                ph.AddMessage(true, "Tiago", "che mañana metemos unos jueguitos?", false);
+                ph.AddMessage(true, "Luis", "dale, cuando estés avisame y me meto al ds", false);
+                ph.AddMessage(true, "Luis", "[Sticker: pulgar arriba]", false);
+                ph.AddOld(false, "Abu", "Lu, cómo andás? Mañana te llamo", "Hace 2 meses");
+                ph.AddOld(false, "Abu", "[Audio 0:41]", null);
+                Inp.Robot = true;
+                IEnumerator Own(string name, float wait)
+                {
+                    for (float t = 0; t < wait; t += Time.deltaTime) yield return null;
+                    yield return Shot(cam, name, main.transform.position, main.transform.eulerAngles);
+                }
+                IEnumerator Tap(UnityEngine.InputSystem.Key k) { Inp.Press(k); yield return null; yield return null; }
+                yield return Tap(UnityEngine.InputSystem.Key.Tab);
+                ph.AddMessage(true, "Tiago", "estas despierto?");
+                yield return Own("v_1_inicio", 1.5f);
+                yield return Tap(UnityEngine.InputSystem.Key.Enter);
+                StartCoroutine(ph.Reply(4f, "si, no me puedo dormir", "no, estoy dormido"));
+                yield return Own("v_2_chat", 1.5f);
+                yield return new WaitForSeconds(3f);
+                ph.TiagoTyping(true);
+                yield return Own("v_3_escribiendo", 1f);
+                yield return Tap(UnityEngine.InputSystem.Key.Digit2);
+                ph.AbuChoicePending = true;
+                yield return Own("v_4_abu", 1.8f);
+                ph.AbuChoicePending = false;
+                yield return Tap(UnityEngine.InputSystem.Key.Digit3);
+                for (int i = 1; i <= 7; i++)
+                {
+                    yield return Own("v_5_clip_" + i, 2.5f);
+                    yield return Tap(UnityEngine.InputSystem.Key.DownArrow);
+                    yield return new WaitForSeconds(0.4f);
+                }
+                refs.lamp.SetOn(false);
+                ph.Clips.GoLive(new Vector3(2.75f, 4.42f, 3.72f), main.transform.position + Vector3.down * 0.1f, main);
+                yield return Own("v_6_en_vivo", 1.5f);
+                ph.Wifi = false;
+                yield return Own("v_7_sin_wifi", 0.5f);
+                ph.Wifi = true;
+                refs.player.GetUp();
+                refs.hallSwitch.SetOn(true);
+                yield return Tap(UnityEngine.InputSystem.Key.Digit1);
+                yield return Own("v_8_parado", 1.5f);
+                yield return Tap(UnityEngine.InputSystem.Key.F);
+                yield return Own("v_9_linterna", 1.5f);
+            }
             if (only.IsMatch("x_gestos"))
             {
                 only = new Regex("x_");

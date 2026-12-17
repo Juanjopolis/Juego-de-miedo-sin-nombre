@@ -13,19 +13,43 @@ namespace JuegoDeMiedo
         public Transform torso, head;
         public Transform[] arms = new Transform[2], forearms = new Transform[2], legs = new Transform[2], shins = new Transform[2];
 
+        /// <summary>Acostado en la cama con el celular, para el "EN VIVO" (normalmente acostado no se dibuja).</summary>
+        public bool InBed { get; set; }
+
         PhoneController phone;
         PlayerCarry carry;
         Vector3 last;
         float phase, walk, raise, hold, crouch;
 
+        void LieDown()
+        {
+            var eye = player.CurrentBed.headPoint;
+            Vector3 toFeet = eye.forward; toFeet.y = 0f; toFeet.Normalize();
+            // La espalda en el colchón y las piernas abajo de la frazada
+            var rot = Quaternion.LookRotation(Vector3.up, -toFeet) ;
+            transform.SetPositionAndRotation(eye.position + toFeet * 1.5f + Vector3.down * 0.17f, rot);
+            torso.localPosition = Vector3.zero;
+            torso.localRotation = Quaternion.identity;
+            head.localRotation = Quaternion.Euler(24f, 0, 0);
+            for (int i = 0; i < 2; i++)
+            {
+                float s = i == 0 ? 1f : -1f;
+                legs[i].localPosition = new Vector3(s * 0.083f, 0.86f, 0);
+                legs[i].localRotation = shins[i].localRotation = Quaternion.identity;
+                arms[i].localRotation = Quaternion.Euler(-42f, -s * 14f, s * 10f);
+                forearms[i].localRotation = Quaternion.Euler(-96f, -s * 14f, 0);
+            }
+        }
+
         void LateUpdate()
         {
             if (player == null) return;
             if (phone == null) { phone = player.GetComponent<PhoneController>(); carry = player.GetComponent<PlayerCarry>(); last = player.transform.position; }
-            bool show = !player.IsLying && !player.Seated;
+            bool show = InBed && player.IsLying || !player.IsLying && !player.Seated;
             if (torso.gameObject.activeSelf != show)
                 foreach (Transform c in transform) c.gameObject.SetActive(show);
             if (!show) return;
+            if (player.IsLying) { LieDown(); return; }
 
             float dt = Mathf.Max(Time.deltaTime, 1e-4f);
             Vector3 p = player.transform.position;

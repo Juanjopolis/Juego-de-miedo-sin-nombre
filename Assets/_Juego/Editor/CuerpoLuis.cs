@@ -119,6 +119,35 @@ namespace JuegoDeMiedo.EditorTools
             return Mathf.Max(d, -0.46f - p.y);
         }
 
+        // ---- Para la escena del pis: pie descalzo y la media suelta
+        static float BareFoot(Vector3 p)
+        {
+            float d = Capsule(p, new Vector3(0, -0.3f, -0.012f), new Vector3(0, -0.41f, -0.014f), 0.032f, 0.028f);
+            d = Union(d, Ellipsoid(p, new Vector3(0, -0.437f, -0.035f), new Vector3(0.031f, 0.03f, 0.036f)), 0.025f); // talón
+            d = Union(d, Capsule(p, new Vector3(0, -0.415f, 0.0f), new Vector3(0.003f, -0.441f, 0.085f), 0.03f, 0.02f), 0.03f); // empeine
+            d = Union(d, Ellipsoid(p, new Vector3(0.002f, -0.445f, 0.085f), new Vector3(0.042f, 0.018f, 0.034f)), 0.02f);
+            for (int i = 0; i < 5; i++)
+            {
+                float x = -0.028f + i * 0.0165f, z = i == 0 ? 0.142f : 0.14f - i * 0.0085f, r = i == 0 ? 0.0115f : 0.0082f - i * 0.0004f;
+                d = Union(d, Capsule(p, new Vector3(x * 0.95f, -0.446f, 0.1f), new Vector3(x, -0.449f, z - r), r * 0.95f, r), 0.006f);
+            }
+            return Mathf.Max(d, -0.46f - p.y);
+        }
+
+        /// <summary>Media vacía, aplastada: la punta hacia +Z y la boca con el elástico hacia -Z.</summary>
+        static float EmptySock(Vector3 p)
+        {
+            float wave = 0.005f * Mathf.Sin(p.z * 46f + p.x * 30f) + 0.003f * Mathf.Sin(p.x * 80f + p.z * 25f);
+            var q = new Vector3(p.x, (p.y - wave) * 2.6f, p.z);
+            float d = Capsule(q, new Vector3(0.012f, 0, 0.02f), new Vector3(0.026f, 0, 0.105f), 0.041f, 0.036f);
+            d = Union(d, Capsule(q, new Vector3(-0.008f, 0, -0.12f), new Vector3(0.0f, 0, 0.0f), 0.04f, 0.044f), 0.02f);
+            d = Union(d, Mathf.Abs(p.z + 0.14f) < 0.02f ? Capsule(q, new Vector3(-0.03f, 0, -0.14f), new Vector3(0.016f, 0, -0.14f), 0.02f, 0.02f) : 1f, 0.004f);
+            d = Cut(d, Capsule(q, new Vector3(-0.034f, 0, -0.175f), new Vector3(0.018f, 0, -0.175f), 0.018f, 0.018f), 0.004f);
+            return d * 0.45f;
+        }
+
+        public static Mesh LooseSock() => Save("Luis_Media_Suelta", new Vector3(-0.07f, -0.035f, -0.18f), new Vector3(0.08f, 0.035f, 0.16f), 0.0032f, EmptySock);
+
         static Material Mat(string name, Color c, float smooth) => CasaBuilder.MakeMat(name, c, smooth);
 
         public static void Build(CasaRefs refs)
@@ -157,7 +186,8 @@ namespace JuegoDeMiedo.EditorTools
             Vector3 V(float x, float y, float z) => new(x, y, z);
 
             var upper = Pivot("Torso", root, V(0, 0, 0));
-            Part("Buzo", upper, Save("Luis_Buzo", V(-0.27f, 0.74f, -0.22f), V(0.27f, 1.5f, 0.2f), 0.006f, Torso, Cloth), hoodie);
+            var upperMesh = Save("Luis_Buzo", V(-0.27f, 0.74f, -0.22f), V(0.27f, 1.5f, 0.2f), 0.006f, Torso, Cloth);
+            Part("Buzo", upper, upperMesh, hoodie);
             Part("Cordones", upper, Save("Luis_Cordones", V(-0.07f, 1.17f, 0.06f), V(0.07f, 1.36f, 0.14f), 0.002f, Cords), cord);
             var head = Pivot("Cabeza", upper, V(0, Neck, 0.0f));
             Part("Cara", head, Save("Luis_Cara", V(-0.1f, -0.14f, -0.12f), V(0.1f, 0.26f, 0.13f), 0.0028f, Head), skin);
@@ -190,6 +220,27 @@ namespace JuegoDeMiedo.EditorTools
                 Part("Media", shin, mFoot, sock);
                 body.legs[i] = leg; body.shins[i] = shin;
             }
+            // Las mismas piernas, pero para la cámara de Luis cuando mira para abajo
+            var own = new GameObject("Piernas_De_Luis").transform;
+            var feet = own.gameObject.AddComponent<PiesLuis>();
+            GameObject Seen(GameObject go) { go.layer = 0; return go; }
+            Seen(Part("Buzo", own, upperMesh, hoodie)).transform.localPosition = V(0, 0, -0.46f);
+            for (int i = 0; i < 2; i++)
+            {
+                float s = i == 0 ? 1f : -1f;
+                var leg = Pivot(i == 0 ? "Pierna_D" : "Pierna_I", own, V(s * 0.095f, 0.86f, -0.22f));
+                Seen(Part("Pantalon", leg, mThigh, pajama));
+                var shin = Pivot("Pantorrilla", leg, V(0, -0.4f, 0));
+                Seen(Part("Pantalon", shin, mShin, pajama));
+                feet.socks[i] = Seen(Part("Media", shin, mFoot, sock)).GetComponent<Renderer>();
+                var mBare = Save("Luis_Pie_Descalzo_" + i, V(-0.06f, -0.48f, -0.09f), V(0.06f, -0.29f, 0.17f), 0.003f, p => BareFoot(new Vector3(p.x * s, p.y, p.z)));
+                feet.bare[i] = Seen(Part("Pie", shin, mBare, skin)).GetComponent<Renderer>();
+                feet.legs[i] = leg; feet.shins[i] = shin;
+            }
+            feet.looseSock = LooseSock();
+            own.gameObject.SetActive(false);
+            refs.feet = feet;
+
             refs.player.playerCamera.cullingMask &= ~(1 << MirrorView.BodyLayer);
         }
     }

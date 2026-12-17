@@ -106,6 +106,7 @@ namespace JuegoDeMiedo.EditorTools
             BuildCharacters(refs);
             BuildZones(refs);
             BuildRoomLights(refs);
+            BuildTouchables();
 
             var ui = BuildUI();
             BuildPlayer(refs, ui);
@@ -208,6 +209,16 @@ namespace JuegoDeMiedo.EditorTools
                 D(Bark, "Bark012", new Color(0.75f, 0.7f, 0.66f), 0.8f, 0, 1f, 0.6f);
                 D(Tile, "Tiles139", new Color(0.86f, 0.8f, 0.72f), 1.8f, 0);
                 D(Guitar, "Wood092", new Color(0.85f, 0.6f, 0.42f), 0.6f, 2, 0.5f, 1f);
+                // Los charcos dejan ver el piso
+                foreach (var (wet, c) in new[] { (Puddle, new Color(0.3f, 0.36f, 0.42f, 0.34f)), (Pee, new Color(0.78f, 0.58f, 0.08f, 0.5f)) })
+                {
+                    wet.SetColor("_BaseColor", c);
+                    wet.SetFloat("_Surface", 1f); wet.SetFloat("_Blend", 0f); wet.SetFloat("_ZWrite", 0f);
+                    wet.SetFloat("_SrcBlend", (float)BlendMode.One); wet.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                    wet.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); wet.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+                    wet.SetOverrideTag("RenderType", "Transparent");
+                    wet.renderQueue = (int)RenderQueue.Transparent - 10;
+                }
                 // El espejo muestra lo que ve su cámara (MirrorView), apenas más apagado y verdoso que la pieza
                 Mirror.shader = Shader.Find("Universal Render Pipeline/Unlit");
                 Mirror.SetColor("_BaseColor", new Color(0.74f, 0.8f, 0.78f));
@@ -385,11 +396,11 @@ namespace JuegoDeMiedo.EditorTools
             Piece(cursor, s1, y0, y0 + h);
         }
 
-        static Door MakeDoor(string name, Vector3 hinge, float width, float openSign, float startAngle, bool locked = false, string lockedThought = "")
+        static Door MakeDoor(string name, Vector3 hinge, float width, float openSign, float startAngle, bool locked = false, string lockedThought = "", float height = 2.045f)
         {
             var pivot = Group(name);
             pivot.position = hinge;
-            var leaf = Box("Hoja", pivot, new Vector3(-width / 2, 1.02f, 0f), new Vector3(width - 0.02f, 2.03f, 0.04f), m.Wood, true, false);
+            var leaf = Box("Hoja", pivot, new Vector3(-width / 2, height / 2 + 0.004f, 0f), new Vector3(width - 0.02f, height - 0.008f, 0.04f), m.Wood, true, false);
             // Picaportes con su chapa y la cerradura; giran al usarlos
             var handles = new List<Transform>();
             foreach (float side in new[] { -1f, 1f })
@@ -557,6 +568,7 @@ namespace JuegoDeMiedo.EditorTools
             var ssr = profile.Add<ScreenSpaceReflectionVolumeSettings>(false);
             ssr.mode.Override(ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly);
             profile.Add<ChromaticAberration>(true).intensity.Override(0.08f);
+            profile.Add<LensDistortion>(true).intensity.Override(0f); // la usan los sustos
             // Desenfoque apagado (lo usa el sueño); está acá para que no se quite del .exe
             var dof = profile.Add<DepthOfField>(true);
             dof.mode.Override(DepthOfFieldMode.Gaussian);
@@ -756,6 +768,7 @@ namespace JuegoDeMiedo.EditorTools
             Shape("Monitor_Cuerpo", desk, new Vector3(0.14f, 1.06f, 0), Formas.Rounded(new Vector3(0.035f, 0.34f, 0.58f), 0.01f), m.Plastic);
             Solid(desk, new Vector3(0.14f, 1.03f, 0), new Vector3(0.05f, 0.36f, 0.58f));
             var screen = Box("Monitor_Pantalla", desk, new Vector3(0.1208f, 1.065f, 0), new Vector3(0.002f, 0.30f, 0.54f), m.Monitor, false);
+            screen.AddComponent<PoweredGlow>();
             screen.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
             Shape("Teclado", desk, new Vector3(-0.12f, 0.77f, 0), Formas.Rounded(new Vector3(0.15f, 0.018f, 0.44f), 0.006f), m.Plastic);
             var keys = new List<Mesh>();
@@ -834,6 +847,9 @@ namespace JuegoDeMiedo.EditorTools
             mirrorAnchor.localPosition = new Vector3(0.04f, 0.2f, 0);
             mirrorSpot.anchor = mirrorAnchor;
             r.mirrorSpot = mirrorSpot;
+            var mirrorTop = Group("Borde_Espejo", mirror);
+            mirrorTop.localPosition = new Vector3(-0.015f, 1.9f, 0);
+            mirrorTop.rotation = Quaternion.LookRotation(Vector3.left, Vector3.up); // mira a la pieza
 
             // Toalla (empieza sobre los pies de la cama) y ropa (tirada en el piso)
             var towel = Box("Toalla", g, P(-0.75f, 0.655f, -0.32f), new Vector3(0.04f, 0.9f, 0.55f), m.Towel, true, false);
@@ -848,6 +864,11 @@ namespace JuegoDeMiedo.EditorTools
             towelItem.holdEuler = new Vector3(0, 0, 70);
             towelItem.holdScale = new Vector3(1f, 0.5f, 0.6f);
             r.towel = towelItem;
+            var towelCloth = towel.AddComponent<TelaEnMano>();
+            towelCloth.kind = TelaEnMano.Kind.Toalla;
+            towelCloth.cloth = m.Towel;
+            towelCloth.mirrorTop = mirrorTop;
+            towelCloth.bed = r.bed.transform;
             r.towelFloorPoint = Point("Toalla_Piso", P(1.4f, 0.02f, 0.66f), 0, g);
             r.towelFloorPoint.rotation = Quaternion.Euler(0, 20, 90);
 
@@ -861,6 +882,13 @@ namespace JuegoDeMiedo.EditorTools
             clothesItem.floorLift = 0.06f;
             clothesItem.holdScale = new Vector3(0.7f, 0.7f, 0.7f);
             r.clothes = clothesItem;
+            var clothesCloth = clothes.AddComponent<TelaEnMano>();
+            clothesCloth.kind = TelaEnMano.Kind.Ropa;
+            clothesCloth.cloth = m.Clothes;
+            clothesCloth.denim = denim;
+            clothesCloth.chair = chair;
+            clothesCloth.backCenter = new Vector3(0, 0.68f, -0.21f); clothesCloth.backSize = new Vector3(0.4f, 0.4f, 0.05f);
+            clothesCloth.seatCenter = new Vector3(0, 0.22f, 0.01f); clothesCloth.seatSize = new Vector3(0.38f, 0.44f, 0.38f);
             // La ropa es chata: la zona para apuntarle es más grande que el bulto, así no hay que apuntar al milímetro
             var clothesCol = clothes.GetComponent<BoxCollider>();
             if (clothesCol != null) clothesCol.size = new Vector3(1.4f, 2.6f, 1.4f);
@@ -951,14 +979,7 @@ namespace JuegoDeMiedo.EditorTools
             leakSpotGo.SetActive(false);
             r.leakSpot = leakSpot;
 
-            var pee = Cyl("Pis_Gordito", g, new Vector3(0.75f, UP + 0.004f, 2.45f), 0.45f, 0.004f, m.Pee);
-            pee.SetActive(false);
-            r.peePuddle = pee;
-            var socks = Group("Medias_Tiradas", g);
-            Box("Media_1", socks, new Vector3(1.3f, UP + 0.015f, 2.0f), new Vector3(0.1f, 0.03f, 0.25f), m.Socks, false).transform.rotation = Quaternion.Euler(0, 30, 0);
-            Box("Media_2", socks, new Vector3(1.42f, UP + 0.015f, 2.12f), new Vector3(0.1f, 0.03f, 0.25f), m.Socks, false).transform.rotation = Quaternion.Euler(0, -15, 0);
-            socks.gameObject.SetActive(false);
-            r.socksOnFloor = socks.gameObject;
+            CatStuffUpstairs(r, g);
 
             // Luz de techo y llave
             const float lampScale = 0.62f;
@@ -1122,6 +1143,7 @@ namespace JuegoDeMiedo.EditorTools
             r.sinkStand = Point("Frente_A_La_Bacha", new Vector3(3.4f, 0, 0.95f), 180, g);
             var dirty = Shape("Plato_Sucio", g, new Vector3(3.4f, 0.765f, 0.315f), PlateMesh(), loza, new Vector3(6, 0, 4));
             dirty.SetActive(false);
+            SauceSmear(dirty.transform);
             r.dirtyPlate = dirty;
 
             r.bowlShelfHook = Hook("Agarrar_Bowl", new Vector3(4.7f, 1.45f, 1.8f), new Vector3(0.5f, 0.4f, 1.7f), "Agarrar un bowl", g);
@@ -1137,18 +1159,8 @@ namespace JuegoDeMiedo.EditorTools
             r.bowl = bowlItem;
             r.bowlFallPoint = Point("Bowl_Rueda_Hasta", new Vector3(2.4f, 0.05f, 3.4f), 0, g);
 
-            // Vidrios del vaso roto
-            var shards = Group("Vidrios_Rotos", g);
-            var rnd = new System.Random(4);
-            for (int i = 0; i < 14; i++)
-            {
-                var p = new Vector3(2.5f + (float)rnd.NextDouble() * 0.8f - 0.4f, 0.006f, 2.2f + (float)rnd.NextDouble() * 0.8f - 0.4f);
-                Box("Vidrio_" + i, shards, p, new Vector3(0.03f + (float)rnd.NextDouble() * 0.04f, 0.006f, 0.02f + (float)rnd.NextDouble() * 0.03f), m.Glass, false)
-                    .transform.rotation = Quaternion.Euler(0, (float)rnd.NextDouble() * 180, 0);
-            }
-            shards.gameObject.SetActive(false);
-            r.glassShards = shards.gameObject;
-            r.glassBreakPoint = Point("Vaso_Rompe", new Vector3(2.5f, 1.0f, 2.2f), 0, g);
+            BrokenGlass(r, g);
+            CatFlapAndBowls(r, g);
 
             // La campera del abuelo en el rincón del fondo (y el "hombre sonriendo" que parece de lejos)
             var corner = Group("Rincon_Campera", g);
@@ -1184,6 +1196,8 @@ namespace JuegoDeMiedo.EditorTools
             FurnishDining(d);
             DetailDining(d);
             var plate = Shape("Plato", d, new Vector3(7.5f, 0.757f, 1.92f), PlateMesh(), loza);
+            Noodles(plate.transform, 1, 0.6f);
+            r.dinnerSet = dinnerSet.gameObject;
             r.plateHook = Hook("Llevar_Plato", plate.transform.position, new Vector3(0.4f, 0.2f, 0.4f), "Llevar el plato a la cocina", plate.transform);
             var momPhone = Box("Celular_Mama", d, new Vector3(7.85f, 0.762f, 2.85f), new Vector3(0.075f, 0.01f, 0.15f), m.Phone, false, false);
             r.momPhoneHook = Hook("Celular_Mama_Hook", momPhone.transform.position, new Vector3(0.3f, 0.2f, 0.3f), "", momPhone.transform);
@@ -1221,7 +1235,7 @@ namespace JuegoDeMiedo.EditorTools
             r.tvHook = Hook("Apagar_Tele", new Vector3(0.3f, 1.2f, 8.0f), new Vector3(0.6f, 1.2f, 1.8f), "Apagar la tele", lv);
             r.catOnSofaPoint = Point("Gordito_En_El_Control", new Vector3(2.65f, sofaSeat + 0.02f, 8.3f), 270, lv);
             // Entrada
-            r.frontDoor = MakeDoor("Puerta_Calle", new Vector3(8.0f, 0, 11.0f), 1.0f, -1f, 0f, true, "Es de noche. No voy a salir.");
+            r.frontDoor = MakeDoor("Puerta_Calle", new Vector3(8.0f, 0, 11.0f), 1.0f, -1f, 0f, true, "Es de noche. No voy a salir.", 2.092f);
             r.frontDoorHook = Hook("Atender_Puerta", new Vector3(7.5f, 1.1f, 10.75f), new Vector3(1.1f, 1.8f, 0.3f), "Abrir la puerta", lv);
             r.guardPoint = Point("Guardia_Afuera", new Vector3(7.5f, 0, 11.9f), 180, lv);
             var pkg = Block("Paquete_ML", lv, new Vector3(6.28f, 0, 10.62f), new Vector3(6.7f, 0.28f, 10.94f), m.Cardboard);
@@ -1413,7 +1427,7 @@ namespace JuegoDeMiedo.EditorTools
             {
                 float side = i % 2 == 0 ? -1 : 1;
                 float y = i < 2 ? 1.75f : 1.25f;
-                var arm = Block("Brazo_" + i, body, new Vector3(-0.04f, -1.1f, -0.04f), new Vector3(0.04f, 0f, 0.04f), i < 2 ? m.Skin : m.Pee, false);
+                var arm = Block("Brazo_" + i, body, new Vector3(-0.04f, -1.1f, -0.04f), new Vector3(0.04f, 0f, 0.04f), i < 2 ? m.Skin : m.Shadow, false);
                 arm.transform.localPosition = new Vector3(side * 0.3f, y, 0.05f);
                 arm.transform.localRotation = Quaternion.Euler(-25f, 0, side * (i < 2 ? 20f : 35f));
             }
@@ -1446,6 +1460,7 @@ namespace JuegoDeMiedo.EditorTools
             FillLight("Relleno_Pasillo_Oeste", new Vector3(1.6f, UP + 2.4f, 4.7f), new Color(0.55f, 0.6f, 0.82f), 0.4f, 4.5f, g);
             FillLight("Relleno_Pasillo_Este", new Vector3(8.4f, UP + 2.4f, 4.7f), new Color(0.55f, 0.6f, 0.82f), 0.4f, 4.5f, g);
             WindowLights(g);
+            NightLights(g);
             var c = PointLight("Relleno_Escalera", new Vector3(6.6f, 2.5f, 7.5f), new Color(0.55f, 0.6f, 0.82f), 0.4f, 5f, false, g);
             r.fillLights = new[] { a, b, c };
         }
@@ -1565,7 +1580,7 @@ namespace JuegoDeMiedo.EditorTools
             var glow = glowGo.AddComponent<Light>();
             glow.type = LightType.Point;
             glow.color = new Color(0.65f, 0.75f, 1f);
-            glow.intensity = 0.12f;
+            glow.intensity = 0.07f;
             glow.range = 0.9f;
             glow.shadows = LightShadows.None;
 

@@ -81,9 +81,22 @@ namespace JuegoDeMiedo
         {
             System.IO.Directory.CreateDirectory(dir);
             int n = 0;
+            // "-lindo": dibuja todos los cuadros, como al jugar, así la luz que rebota tiene tiempo de acomodarse; y saca más fotos
+            bool nice = Array.IndexOf(Environment.GetCommandLineArgs(), "-lindo") >= 0;
+            int ev = Array.IndexOf(Environment.GetCommandLineArgs(), "-cada"); // segundos entre fotos
+            float every = ev >= 0 ? float.Parse(Environment.GetCommandLineArgs()[ev + 1], System.Globalization.CultureInfo.InvariantCulture) : 0.7f;
+            var screen = nice ? new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32) : null;
             while (true)
             {
-                yield return new WaitForSeconds(6f);
+                if (nice)
+                    for (float t = 0f; t < every; t += Time.deltaTime)
+                    {
+                        yield return null;
+                        var c = Camera.main;
+                        if (c == null || R == null) continue;
+                        c.targetTexture = screen; c.Render(); c.targetTexture = null;
+                    }
+                else yield return new WaitForSeconds(6f);
                 var cam = Camera.main;
                 if (cam == null || R == null) continue;
                 foreach (var mirror in FindObjectsByType<MirrorView>()) mirror.RenderNow();
@@ -106,6 +119,11 @@ namespace JuegoDeMiedo
             SceneManager.LoadScene("Casa");
             while ((R = FindAnyObjectByType<CasaRefs>()) == null) yield return null;
             Time.timeScale = speed;
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-susto") >= 0)
+            {
+                yield return new WaitForSeconds(3f);
+                FindAnyObjectByType<NightDirector>().JumpToBadEnding();
+            }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-manana") >= 0)
             {
                 yield return new WaitForSeconds(3f);
@@ -119,6 +137,8 @@ namespace JuegoDeMiedo
             }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-espejo") >= 0) { yield return TestMirror(); yield break; }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-fps") >= 0) { yield return TestSpeed(); yield break; }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-tocar") >= 0) { yield return TestTouch(); yield break; }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-telas") >= 0) { yield return TestCloth(); yield break; }
             Subtitles.Shown += (who, line, think) => Log((think ? "   (piensa) " : "   ") + who + ": " + line);
 
             if (clumsy) StartCoroutine(RandomKeys());
@@ -152,7 +172,7 @@ namespace JuegoDeMiedo
                     Application.Quit();
                     yield break;
                 }
-                if (obj.Length == 0 || (P.InputLocked && !obj.StartsWith("No te podés"))) { yield return null; continue; }
+                if (obj.Length == 0 || (P.InputLocked && !obj.StartsWith("No te podés") && !obj.StartsWith("Sacate"))) { yield return null; continue; }
 
                 if (clumsy && !P.InputLocked && dice.NextDouble() < 0.55) yield return DoSomethingSilly();
                 if (R == null || Objective.Current != obj) continue;
@@ -298,6 +318,114 @@ namespace JuegoDeMiedo
             Application.Quit();
         }
 
+        /// <summary>"-tocar": controla que cada cosa de la casa se pueda apuntar parado desde algún lado y que Luis diga algo.</summary>
+        IEnumerator TestTouch()
+        {
+            while (!Objective.Current.StartsWith("Los rituales")) yield return null;
+            int said = 0, ok = 0, total = 0;
+            Subtitles.Shown += (who, line, think) => said++;
+            var all = FindObjectsByType<SoundProp>(FindObjectsInactive.Exclude);
+            foreach (var prop in all)
+            {
+                total++;
+                Vector3 c = AimPoint(prop);
+                float floor = c.y >= 2.95f ? 3f : 0f;
+                int spots = 0; Vector3 good = default;
+                foreach (float r in new[] { 0.7f, 1f, 1.3f })
+                    for (int a = 0; a < 360; a += 30)
+                    {
+                        var at = new Vector3(c.x, floor + 0.03f, c.z) + Quaternion.Euler(0, a, 0) * Vector3.forward * r;
+                        // En la escalera el piso está a otra altura
+                        if (Physics.Raycast(new Vector3(at.x, Mathf.Max(c.y, floor + 1f), at.z), Vector3.down, out var ground, 2.6f, ~0, QueryTriggerInteraction.Ignore) && ground.normal.y > 0.6f) at.y = ground.point.y + 0.04f;
+                        if (Physics.CheckCapsule(at + Vector3.up * 0.35f, at + Vector3.up * 1.4f, 0.27f, ~(1 << P.gameObject.layer), QueryTriggerInteraction.Ignore)) continue;
+                        if (!Physics.Raycast(at + Vector3.up * 0.5f, Vector3.down, 0.8f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                        P.Teleport(at, 0f);
+                        P.LookAtPoint(c);
+                        yield return null;
+                        yield return null;
+                        if (Interactor.Current != prop) continue;
+                        spots++; good = at;
+                    }
+                if (spots == 0) { Problem($"no se puede tocar '{prop.name}' (en {c})"); continue; }
+                P.Teleport(good, 0f);
+                P.LookAtPoint(c);
+                yield return new WaitForSeconds(1.3f);
+                int before = said;
+                Inp.Press(Key.E);
+                yield return new WaitForSeconds(0.3f);
+                if (said == before && (prop.lines.Length > 0)) Problem($"'{prop.name}' no dice nada");
+                else ok++;
+                Log($"{prop.name}: {spots} lugares, \"{prop.Prompt}\"");
+            }
+            Log($"Cosas para tocar: {ok} de {total} andan");
+            Log("FIN");
+            Application.Quit();
+        }
+
+        /// <summary>"-telas": fotos seguidas de la toalla, la ropa, la cortina de mamá, la gatera y las figuras.</summary>
+        IEnumerator TestCloth()
+        {
+            while (!Objective.Current.StartsWith("Los rituales")) yield return null;
+            Time.timeScale = 1f;
+            string dir = "telas";
+            System.IO.Directory.CreateDirectory(dir);
+            int n = 0;
+            IEnumerator Burst(string name, int count, float every, Vector3? look = null)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    if (look != null) P.LookAtPoint(look.Value);
+                    foreach (var mirror in FindObjectsByType<MirrorView>()) if (mirror.Drawn) mirror.RenderNow();
+                    Snapshot(System.IO.Path.Combine(dir, $"{n++:000}_{name}.png"));
+                    yield return new WaitForSeconds(every);
+                }
+            }
+            yield return Use(R.towel);
+            yield return Burst("toalla_mano", 3, 0.3f);
+            var glass = AimPoint(R.mirrorSpot);
+            P.Teleport(new Vector3(glass.x - 1.5f, 3.03f, glass.z), 90f);
+            P.LookAtPoint(glass);
+            yield return new WaitForSeconds(0.5f);
+            yield return Burst("toalla_frente", 2, 0.3f, glass);
+            Inp.Press(Key.E);
+            yield return Burst("toalla_espejo", 9, 0.22f, glass);
+            yield return new WaitForSeconds(2f);
+            yield return Burst("toalla_final", 1, 0.1f, glass);
+            yield return Use(R.clothes);
+            yield return Burst("ropa_mano", 3, 0.3f);
+            var chair = AimPoint(R.chairSpot);
+            P.LookAtPoint(chair);
+            yield return Use(R.chairSpot);
+            yield return Burst("ropa_silla", 6, 0.3f, chair);
+            P.Teleport(new Vector3(1.9f, 3.03f, 1.9f), 45f);
+            yield return Burst("ropa_final", 1, 0.1f, chair);
+            // La cortina de mamá
+            foreach (var sw in FindObjectsByType<LightSwitch>()) if (sw.transform.position.y > 3f) { sw.usable = true; sw.SetOn(true); }
+            R.momCurtain.SetClosed(true);
+            R.momCurtain.flapping = true;
+            R.momSash.SetAngleInstant(75f);
+            var cur = R.momCurtain.transform.position + Vector3.up * 1.1f;
+            var lamp = new GameObject("Luz_Prueba").AddComponent<Light>();
+            lamp.transform.position = new Vector3(6.6f, 5.2f, 2.4f); lamp.range = 8f; lamp.intensity = 3f;
+            P.Teleport(new Vector3(6.6f, 3.03f, 2.3f), 180f);
+            yield return new WaitForSeconds(2f);
+            yield return Burst("cortina_mama", 8, 0.45f, cur);
+            P.Teleport(new Vector3(6.35f, 3.03f, 0.8f), 90f);
+            cur += new Vector3(0.2f, 0f, 0.25f);
+            yield return Burst("cortina_costado", 4, 0.45f, cur);
+            // La gatera
+            foreach (var sw in FindObjectsByType<LightSwitch>()) { sw.usable = true; sw.SetOn(true); }
+            P.Teleport(new Vector3(1.9f, 0.03f, 2.4f), 230f);
+            R.gordito.Show(true);
+            R.gordito.Place(new Vector3(-0.6f, 0f, 1.15f), 90f);
+            StartCoroutine(R.gordito.WalkTo(new Vector3(1.2f, 0f, 1.15f), 0.8f));
+            yield return new WaitForSeconds(0.4f);
+            R.catFlap.Push(-320f);
+            yield return Burst("gatera", 7, 0.25f, new Vector3(0.1f, 0.25f, 1.15f));
+            Log("FIN");
+            Application.Quit();
+        }
+
         void Snapshot(string path)
         {
             var cam = Camera.main;
@@ -328,6 +456,7 @@ namespace JuegoDeMiedo
                 yield return new WaitForSeconds(0.5f + (float)dice.NextDouble() * 5f);
                 if (R == null) continue;
                 var k = SillyKeys[dice.Next(SillyKeys.Length)];
+                Log("(torpe) aprieta " + k + (Interactor.Current != null ? " mirando " + Interactor.Current.name : ""));
                 Inp.Press(k);
                 if (dice.NextDouble() < 0.4) { yield return new WaitForSeconds(0.1f); Inp.Press(k); }
             }
@@ -381,6 +510,11 @@ namespace JuegoDeMiedo
             else if (S("Andá a la cocina") || S("Bajá a la cocina a buscar") || obj == "Bajá a la cocina.") yield return GoTo(new Vector3(2.5f, 0, 2.6f));
             else if (S("Andá a tu pieza")) yield return GoTo(new Vector3(1.9f, 3, 2.6f));
             else if (S("Sacá el celular")) { if (!ph.IsRaised) yield return PressKey(UnityEngine.InputSystem.Key.Tab); }
+            else if (S("Te escribió Tiago"))
+            {
+                if (!ph.IsRaised) yield return PressKey(Key.Tab);
+                yield return PressKey(Key.Digit1);
+            }
             else if (S("Abrí el chat de Abu"))
             {
                 if (!ph.IsRaised) yield return PressKey(UnityEngine.InputSystem.Key.Tab);
@@ -423,6 +557,7 @@ namespace JuegoDeMiedo
                 var glass = R.luisWindow.transform.position;
                 for (float t = 0; t < 2f; t += Time.deltaTime) { P.LookAtPoint(glass); yield return null; }
             }
+            else if (S("Sacate la")) { yield return PressKey(Key.E); yield return new WaitForSeconds(1f); }
             else if (S("Abrile la ventana")) yield return Use(R.luisWindow);
             else if (S("Cerrá la cortina y acostate")) yield return BedDown(false);
             else if (S("Bajá a la cocina y agarrá un bowl")) yield return Use(R.bowlShelfHook);
@@ -582,7 +717,9 @@ namespace JuegoDeMiedo
             }
             var seen = Interactor.Current != null ? Interactor.Current.name : "nada";
             bool can = target.CanInteract(P);
-            Problem($"no pude usar '{name}' con el puntito (ve: {seen}; se puede usar: {can}; distancia {Vector3.Distance(P.playerCamera.transform.position, aim):0.0} m). Lo uso igual para seguir.");
+            var eye = P.playerCamera.transform;
+            string wall = Physics.Raycast(eye.position, eye.forward, out var front, 3f, ~0, QueryTriggerInteraction.Collide) ? front.collider.name + " a " + front.distance.ToString("0.0") : "nada";
+            Problem($"no pude usar '{name}' con el puntito (adelante: {wall}; Luis en {P.transform.position}; ángulo de la puerta {target.transform.localEulerAngles.y:0}; ve: {seen}; se puede usar: {can}; distancia {Vector3.Distance(P.playerCamera.transform.position, aim):0.0} m). Lo uso igual para seguir.");
             if (can) target.Interact(P);
             yield return WaitUnlocked();
         }
@@ -600,7 +737,7 @@ namespace JuegoDeMiedo
 
         IEnumerator WaitUnlocked()
         {
-            while (P.InputLocked) yield return null;
+            while (P.InputLocked && !Objective.Current.StartsWith("Sacate")) yield return null;
         }
 
         static Vector3 AimPoint(Interactable t)

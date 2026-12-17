@@ -37,7 +37,8 @@ namespace JuegoDeMiedo
             item.PlaceAt(anchor != null ? anchor : transform);
             item.PlacedAt = this;
             Placed = item;
-            GameAudio.PlayAt(SynthSounds.Get("paso"), transform.position, SoundCategory.Efectos, 0.2f, 1f, 1.6f);
+            // La tela suena sola cuando vuela; lo demás apoya
+            if (!Moves.Instant && item.GetComponent<TelaEnMano>() == null) GameAudio.PlayAt(SynthSounds.Get("loza"), transform.position, SoundCategory.Efectos, 0.5f, 1f);
             NotifyChanged();
         }
 

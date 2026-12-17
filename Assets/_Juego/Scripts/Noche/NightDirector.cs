@@ -47,6 +47,7 @@ namespace JuegoDeMiedo
                 GameState.CurrentSlot = -1;
             }
             PauseMenu.LockCursor(true);
+            SynthSounds.Preload();
 
             baseWalk = P.walkSpeed;
             P.CanLieDownCheck = LieDownCheck;
@@ -59,6 +60,9 @@ namespace JuegoDeMiedo
             Phone.AbuAudioChoice += play => { abuChoice = play; abuChoiceMade = true; };
 
             P.GotUp += OnGotUp;
+            refs.luisDoor.LeftAjar += OnLeftAjar;
+
+            underDoor = MakeUnderDoorLight();
 
             devMenu = gameObject.AddComponent<DevMenu>();
             devMenu.director = this;
@@ -82,8 +86,12 @@ namespace JuegoDeMiedo
             Guide.Set(null);
             KeyHint.Clear();
             refs.sleep.ResetEyes();
-            if (normalFov <= 0f) normalFov = P.playerCamera.fieldOfView;
-            P.playerCamera.fieldOfView = normalFov;
+            P.Fov = 70f;
+            Sobresalto.Calmar();
+            underDoor.SetActive(false);
+            if (hallMusic != null) hallMusic.Cut();
+            hallMusic = null;
+            refs.feet.Hide();
             endingStarted = false;
             flow = StartCoroutine(Run(c));
         }
@@ -133,6 +141,44 @@ namespace JuegoDeMiedo
                 yield return new WaitForSeconds(0.35f);
             }
             P.InputLocked = false;
+        }
+
+        bool saidAjar;
+        GameObject underDoor; // la rayita de luz de vela por abajo de la puerta de mamá
+
+        GameObject MakeUnderDoorLight()
+        {
+            var l = new GameObject("Luz_Bajo_La_Puerta").AddComponent<Light>();
+            l.transform.position = new Vector3(9.4f, 3.05f, 4.22f);
+            l.type = LightType.Point;
+            l.color = new Color(1f, 0.58f, 0.25f);
+            l.range = 2.6f;
+            l.intensity = 0.55f;
+            l.gameObject.SetActive(false);
+            return l.gameObject;
+        }
+
+        /// <summary>De noche Luis nunca cierra del todo su puerta: si no, el Gordito no puede entrar.</summary>
+        void OnLeftAjar()
+        {
+            if (saidAjar) return;
+            saidAjar = true;
+            Subtitles.Comment("No la cierro del todo, así entra el Gordito.");
+        }
+
+        MusicaPasillo hallMusic;
+        Candle momCandle;
+
+        /// <summary>Con la luz cortada, mamá anda con una vela.</summary>
+        void GiveCandle(Npc m)
+        {
+            if (momCandle == null && !LightSwitch.PowerOn) momCandle = Candle.Give(m.transform, new Vector3(0.2f, 1.12f, 0.36f));
+        }
+
+        void TakeCandle()
+        {
+            if (momCandle != null) Destroy(momCandle.gameObject);
+            momCandle = null;
         }
 
         int torchReminders;
@@ -205,6 +251,7 @@ namespace JuegoDeMiedo
             refs.sleep.AutoBlink = true;
             refs.curtain.Scripted = false;
             refs.luisSash.SetAngleInstant(0f);
+            refs.luisDoor.LeaveAjar = c <= Checkpoint.Rituales ? 38f : 0f;
             foreach (var d in new[] { refs.frontDoor, refs.momDoor, refs.momBathDoor, refs.bathDoor, refs.luisDoor }) d.Scripted = false;
 
             // Lo que se acomoda solo entre un momento y otro: mamá apaga las luces y cierra
@@ -213,6 +260,9 @@ namespace JuegoDeMiedo
                 refs.diningSwitch.SetOn(false);
                 refs.kitchenSwitch.SetOn(false);
                 refs.livingSwitch.SetOn(false);
+                refs.sinkTap.Run(false); // terminó de lavar y cerró la canilla
+                refs.dirtyPlate.SetActive(false);
+                refs.dinnerSet.SetActive(false); // y levantó la mesa
                 refs.frontDoor.SetAngleInstant(0f);
                 refs.frontDoor.locked = true;
                 refs.frontDoor.lockedThought = "Es de noche. No voy a salir.";
@@ -237,6 +287,11 @@ namespace JuegoDeMiedo
 
             if (fromPrevious) return; // la escena ya está como la dejó la fase anterior
 
+            TakeCandle();
+            refs.dinnerSet.SetActive(c == Checkpoint.Cena);
+            refs.dirtyPlate.SetActive(false);
+            refs.catThings.SetActive(true);
+
             // Personajes
             refs.mariana.Show(c == Checkpoint.Cena);
             refs.gordito.Show(false);
@@ -256,6 +311,9 @@ namespace JuegoDeMiedo
             refs.leakDrip.SetActive(c >= Checkpoint.Gotera);
             refs.leakSpot.gameObject.SetActive(c >= Checkpoint.Gotera);
             refs.peePuddle.SetActive(c >= Checkpoint.Gotera);
+            refs.peePuddle.transform.localScale = Vector3.one;
+            refs.underBed.lines = new[] { "Pelusa, una media vieja y nada más. Ya miré tres veces.", "Nada. ...Creo." };
+            foreach (Transform sock in refs.socksOnFloor.transform) sock.gameObject.SetActive(true);
             refs.socksOnFloor.SetActive(c >= Checkpoint.Gotera && S.seSacoMedias);
             refs.phoneOnNightstand.transform.parent.gameObject.SetActive(false);
             refs.momPhoneHook.transform.parent.gameObject.SetActive(false);
@@ -304,8 +362,8 @@ namespace JuegoDeMiedo
             refs.weather.SetStorm(c >= Checkpoint.Tormenta, true);
             if (c == Checkpoint.CalmaFalsa) refs.weather.Calm(1f);
             refs.momSash.SetAngleInstant(0f);
-            refs.momCurtain.flapping = false;
-            refs.momCurtain.SetClosed(true);
+            CloseMomWindow();
+            refs.momSash.SetAngleInstant(0f);
 
             // Puertas
             refs.luisDoor.SetAngleInstant(c <= Checkpoint.Rituales ? -85f : c == Checkpoint.NoPuedoDormir ? -38f : 0f);
@@ -532,7 +590,7 @@ namespace JuegoDeMiedo
             yield return UntilHint(() => plateTaken, "Llevá el plato a la cocina: mirá el plato de la mesa y apretá E.", 15f, 40f, To(refs.plateHook));
             heldPlate = Moves.Copy(refs.plateHook.transform.parent);
             refs.plateHook.transform.parent.gameObject.SetActive(false);
-            Sfx("vaso", P.transform.position + Vector3.up, 0.12f);
+            Sfx("loza", P.transform.position + Vector3.up, 0.6f);
             StartCoroutine(Moves.Glide(heldPlate, P.playerCamera.transform, new Vector3(0.2f, -0.27f, 0.46f), Quaternion.Euler(-6f, 0f, 4f), 0.6f, 0.05f));
             // Se para y sale de la silla
             P.Seated = false;
@@ -542,7 +600,7 @@ namespace JuegoDeMiedo
             yield return UntilHint(() => Vector3.Distance(Flat(P.transform.position), Flat(refs.sinkHook.transform.position)) < 1.5f, "Dejá el plato en la bacha de la cocina.", 20f, 40f, To(refs.sinkHook));
             var sink = refs.dirtyPlate.transform;
             yield return Moves.Glide(heldPlate, null, sink.position, sink.rotation, 0.7f, 0.12f);
-            Sfx("vaso", refs.sinkHook.transform.position, 0.3f);
+            Sfx("loza", refs.sinkHook.transform.position, 0.9f);
             refs.dirtyPlate.SetActive(true);
             DropPlateCopy();
             yield return Think("Lo dejo en la bacha.");
@@ -618,7 +676,7 @@ namespace JuegoDeMiedo
                 yield return null;
             }
             yield return Moves.Glide(glass, null, home.position, home.rotation, 0.7f, 0.05f);
-            Sfx("vaso", home.position, 0.06f);
+            Sfx("loza", home.position, 0.35f);
             SetRenderers(home, true);
             Destroy(glass.gameObject);
             P.InputLocked = false;
@@ -639,7 +697,7 @@ namespace JuegoDeMiedo
             while (current == Checkpoint.Cena)
             {
                 yield return Wait(UnityEngine.Random.Range(2.2f, 3.2f));
-                if (UnityEngine.Random.value < 0.4f) Sfx("vaso", refs.sinkHook.transform.position, 0.08f);
+                if (UnityEngine.Random.value < 0.6f) Sfx("loza", refs.sinkHook.transform.position, 0.45f);
             }
         }
 
@@ -656,16 +714,30 @@ namespace JuegoDeMiedo
             MomToBed();
         }
 
-        /// <summary>Camina hasta un lugar y desaparece (el Gordito, la figura...).</summary>
-        IEnumerator WalkAndHide(Npc npc, Vector3 target, float speed = -1f)
+        /// <summary>El Gordito baja del sillón, cruza el living y la cocina, y sale al patio por la gatera.</summary>
+        IEnumerator CatLeaves(Npc cat)
         {
-            yield return npc.GoTo(target, speed);
-            npc.Show(false);
+            yield return Wait(1.2f);
+            var ground = new Vector3(2.12f, 0f, 8.1f);
+            cat.Face(ground);
+            yield return Wait(0.4f);
+            yield return MoveBox(cat.transform, ground, 0.4f, 0.12f);
+            Sfx("gato_salto", ground, 0.7f);
+            foreach (var p in new[] { new Vector3(2.1f, 0f, 6.8f), new Vector3(1.6f, 0f, 5.6f), new Vector3(1.6f, 0f, 4.4f), new Vector3(1.35f, 0f, 1.75f) })
+                yield return cat.WalkTo(p, 1.15f);
+            float z = refs.catFlap.transform.position.z;
+            yield return cat.WalkTo(new Vector3(0.5f, 0f, z), 1f);
+            Sfx("maullido_corto", cat.transform.position, 0.7f);
+            refs.catFlap.Push(320f);
+            yield return cat.WalkTo(new Vector3(-0.62f, 0f, z), 0.9f);
+            refs.catFlap.Push(-160f);
+            cat.Show(false);
         }
 
         void MomToBed()
         {
             var m = refs.mariana;
+            TakeCandle();
             m.voiceClip = "voz_mujer";
             m.Show(true);
             m.PlaceLying(refs.momBedPoint.position, refs.momBedPoint.eulerAngles.y);
@@ -710,8 +782,8 @@ namespace JuegoDeMiedo
             Phone.NoPhoneThought = "Lo dejé cargando en la mesa de luz.";
             refs.phoneOnNightstand.transform.parent.gameObject.SetActive(true);
             yield return PutPhoneDown();
-            refs.luisDoor.SetAngleInstant(-38f);
-            yield return Think("La puerta la dejo un toque abierta, así entra el Gordito.");
+            // La puerta queda como él la dejó: entornada o abierta, nunca cerrada del todo
+            if (!saidAjar) yield return Think("La puerta la dejo abierta, así entra el Gordito.");
             yield return Wait(2f);
             yield return FadeOutToNext();
         }
@@ -725,7 +797,7 @@ namespace JuegoDeMiedo
             prop.gameObject.SetActive(false);
             copy.SetPositionAndRotation(cam.TransformPoint(new Vector3(0.15f, -0.3f, 0.35f)), cam.rotation);
             yield return Moves.Glide(copy, null, prop.position, prop.rotation, 0.9f, 0.08f);
-            Sfx("paso", prop.position, 0.12f);
+            Sfx("click", prop.position, 0.3f);
             prop.gameObject.SetActive(true);
             Destroy(copy.gameObject);
         }
@@ -762,22 +834,22 @@ namespace JuegoDeMiedo
             Sfx("tela", refs.phoneOnNightstand.transform.position, 0.3f);
             refs.phoneOnNightstand.transform.parent.gameObject.SetActive(false);
             Phone.HasPhone = true;
-            Hint("Tab: sacar o guardar el celular · con el celular en la mano: 1 Tiago, 2 Abu, 3 videos", 12f);
+            Hint("Tab: sacar o guardar el celular · adentro: flechas para moverte, Enter para entrar, Retroceso para volver", 12f);
             yield return UntilHint(() => Phone.IsRaised, "Sacá el celular (Tab).", 20f, 40f);
 
             // Chat con Tiago que se va apagando
             yield return Wait(3f);
             Phone.AddMessage(true, "Tiago", "estas despierto?");
-            yield return Wait(7f);
-            Phone.AddMessage(true, "Luis", "si, no me puedo dormir");
-            yield return Wait(6f);
-            Phone.AddMessage(true, "Tiago", "jaja yo tampoco");
-            yield return Wait(9f);
-            Phone.AddMessage(true, "Tiago", "bueno");
-            yield return Wait(8f);
-            Phone.AddMessage(true, "Tiago", "me voy a ver unos tiktoks a ver si me da sueño");
+            yield return UntilHint(() => Phone.CurrentPage == PhoneController.Page.ChatTiago && Phone.IsRaised, "Te escribió Tiago: abrí el chat (flechas y Enter, o la tecla 1).", 5f, 22f);
+            Objective.Clear();
+            yield return Phone.Reply(9f, "si, no me puedo dormir", "no, estoy dormido");
+            yield return TiagoWrites(2.6f, "jaja yo tampoco");
+            yield return TiagoWrites(3.4f, "hay mucho viento aca, se escucha todo");
+            yield return Phone.Reply(8f, "aca tambien", "no me asustes");
             yield return Wait(4f);
-            Phone.AddMessage(true, "Luis", "dale");
+            yield return TiagoWrites(1.5f, "bueno");
+            yield return TiagoWrites(3.6f, "me voy a ver unos tiktoks a ver si me da sueño");
+            yield return Phone.Reply(7f, "dale", "dale, hasta mañana");
             yield return Wait(4f);
             yield return Think("Qué triste que no haya nadie jugando a nada en el Discord.");
 
@@ -785,7 +857,7 @@ namespace JuegoDeMiedo
             abuChoiceMade = false;
             Phone.AbuChoicePending = true;
             yield return Think("El chat del abu... y yo nunca escuché su último audio.");
-            yield return UntilHint(() => abuChoiceMade, "Abrí el chat de Abu (con el celular, tecla 2) y elegí: 1 reproducir el audio, 2 no reproducirlo.", 25f, 45f);
+            yield return UntilHint(() => abuChoiceMade, "Abrí el chat de Abu en el celular (flechas y Enter, o la tecla 2) y elegí si escuchás el audio.", 25f, 45f);
             S.decidioAudioAbu = true;
             if (abuChoice)
             {
@@ -801,9 +873,11 @@ namespace JuegoDeMiedo
             yield return Wait(3f);
 
             // El vaso
-            Sfx("vaso", refs.glassBreakPoint.position, 1f, 5f);
+            GameAudio.Duck(0.15f, 1.2f, 2f);
+            yield return Wait(1.2f);
+            GameAudio.PlayAt(SynthSounds.Get("vaso"), refs.glassBreakPoint.position, SoundCategory.Sustos, 1f, 9f);
             refs.glassShards.SetActive(true);
-            P.AddShake(0.25f);
+            Sobresalto.Golpe(0.55f, 0.7f);
             yield return Wait(1.2f);
             yield return Think("¿Qué fue eso?");
             yield return Think("Algo se rompió abajo.");
@@ -811,14 +885,22 @@ namespace JuegoDeMiedo
             yield return Wait(3f);
 
             // La figura en la puerta, mientras mira la pantalla
-            yield return UntilHint(() => Phone.IsRaised && Phone.RaisedSeconds > 0f, "Mirá videos para distraerte (Tab y después 3).", 15f, 30f);
+            yield return UntilHint(() => Phone.IsRaised && Phone.RaisedSeconds > 0f, "Mirá videos para distraerte: abrí Clips en el celular (Tab y después 3).", 15f, 30f);
             Phone.ResetCounters();
-            Objective.Set("Mirá videos para distraerte (Tab y después 3).");
-            yield return Until(() => Phone.IsRaised && Phone.RaisedSeconds > 6f);
+            Objective.Set("Mirá videos para distraerte: abrí Clips en el celular (Tab y después 3).");
+            float patience = 45f; // si no los abre, la noche sigue igual
+            while (Phone.VideoSeconds < 17f && (patience > 0f || !Phone.IsRaised))
+            {
+                if (Phone.VideoSeconds > 0.5f) Objective.Clear();
+                if (Phone.IsRaised && Phone.CurrentPage != PhoneController.Page.Videos) patience -= Time.deltaTime;
+                yield return null;
+            }
             Objective.Clear();
+            yield return SomeoneIsLive();
             yield return FigureRun();
-            yield return Wait(0.6f);
+            yield return Wait(0.5f);
             Scare("latido", 0.8f);
+            GameAudio.Play2D(SynthSounds.Get("respira_susto"), SoundCategory.Efectos, 0.9f);
             yield return LuisSays("¡Ay, la puta que me parió!");
             yield return Think("Estoy flasheando. Estoy cansado, pero no tengo sueño.");
             P.CanGetUp = true;
@@ -848,23 +930,79 @@ namespace JuegoDeMiedo
                 "comernos un buen asado y escucharte tocar la guitarra.",
             };
             var voice = GameAudio.PlayAt(SynthSounds.Get("voz_abu"), Phone.phone.position, SoundCategory.Voces, 0.45f, 0.5f);
+            int said = 0;
             foreach (var l in lines)
             {
                 float d = Subtitles.Say("Abu", l);
-                yield return Wait(d);
+                for (float t = 0f; t < d; t += Time.deltaTime) { Phone.AudioProgress = (said + t / d) / lines.Length; yield return null; }
+                said++;
                 if (voice == null || !voice.isPlaying)
                     voice = GameAudio.PlayAt(SynthSounds.Get("voz_abu"), Phone.phone.position, SoundCategory.Voces, 0.45f, 0.5f);
             }
+            Phone.AudioProgress = -1f;
             if (voice != null) voice.Stop();
         }
 
+        IEnumerator TiagoWrites(float seconds, string text)
+        {
+            Phone.TiagoTyping(true);
+            yield return Wait(seconds);
+            Phone.AddMessage(true, "Tiago", text);
+            yield return Wait(1.2f + text.Length * 0.05f);
+        }
+
+        /// <summary>El próximo video es un "EN VIVO" con una sola persona mirando: es él, en su cama, filmado desde la puerta.</summary>
+        IEnumerator SomeoneIsLive()
+        {
+            if (!Phone.IsRaised || Phone.CurrentPage != PhoneController.Page.Videos) yield break;
+            Vector3 eye = new Vector3(2.35f, 4.5f, 3.45f), closer = new Vector3(2.1f, 4.4f, 2.8f); // ya adentro de la pieza
+            Vector3 me = P.playerCamera.transform.position + Vector3.down * 0.1f;
+            GameAudio.Duck(0.1f, 1.5f, 3f);
+            Phone.Clips.GoLive(eye, me, P.playerCamera);
+            GameAudio.Play2D(SynthSounds.Get("respira_ella"), SoundCategory.Sustos, 0.7f);
+            for (float t = 0f; t < 5.2f && Phone.Clips.LiveOn; t += Time.deltaTime)
+            {
+                var at = Vector3.Lerp(eye, closer, Mathf.SmoothStep(0f, 1f, (t - 1.8f) / 3.2f));
+                at += new Vector3(Mathf.PerlinNoise(t * 1.7f, 0f) - 0.5f, Mathf.PerlinNoise(0f, t * 2.1f) - 0.5f, 0f) * 0.07f;
+                Phone.Clips.MoveLive(at, me);
+                if (t > 2.4f && !saidLive) { saidLive = true; Subtitles.Comment("¿Esa... es mi pieza?"); }
+                yield return null;
+            }
+            Phone.Clips.StopLive();
+        }
+        bool saidLive;
+
         IEnumerator FigureRun()
         {
+            // Primero se apaga todo lo demás. Después viene corriendo desde el fondo del pasillo, frena en la puerta,
+            // lo mira, y sale corriendo para la escalera
             var f = refs.figura;
+            GameAudio.Duck(0.06f, 2.6f, 4f);
+            Sfx("crujido", refs.doorwayRunPathA.position, 0.8f, 2.5f);
+            yield return Wait(1.5f);
             f.Show(true);
-            f.Place(refs.doorwayRunPathA.position, 270f);
-            for (int k = 0; k < 4; k++) Sfx("paso_madera", refs.doorwayRunPathA.position + Vector3.left * k * 1.2f, 0.5f);
-            yield return f.WalkTo(refs.doorwayRunPathB.position, 6.5f);
+            f.Place(refs.doorwayRunPathA.position, 90f);
+            GameAudio.PlayAt(SynthSounds.Get("pasos_corriendo"), new Vector3(2.4f, 3.2f, 4.7f), SoundCategory.Sustos, 1f, 5f);
+            var middle = new Vector3(2.8f, 3f, 4.62f);
+            // Los pasos le hacen bajar el celular y mirar a la puerta; la claridad del pasillo lo recorta
+            Phone.ForceLower();
+            var glow = new GameObject("Claridad_Pasillo").AddComponent<Light>();
+            glow.type = LightType.Point;
+            glow.color = new Color(0.55f, 0.68f, 1f);
+            glow.intensity = 0.9f; glow.range = 3.2f;
+            glow.transform.position = new Vector3(2.75f, 4.7f, 5.0f);
+            bool wasLocked = P.InputLocked;
+            P.InputLocked = true;
+            StartCoroutine(P.TurnToward(middle + Vector3.up * 1.35f, 0.3f));
+            yield return f.WalkTo(middle, 6f);
+            f.Face(P.playerCamera.transform.position, true);
+            Scare("susto_sombra");
+            Sobresalto.Golpe(1f, 1.1f);
+            yield return Wait(0.6f);
+            P.InputLocked = wasLocked;
+            Destroy(glow.gameObject, 0.35f);
+            yield return f.WalkTo(new Vector3(6.6f, 3f, 4.75f), 7f);
+            yield return f.WalkTo(new Vector3(6.6f, 1.5f, 7.2f), 7f);
             f.Show(false);
         }
 
@@ -877,8 +1015,9 @@ namespace JuegoDeMiedo
             refs.sleep.targetBlur = 0.4f;
             refs.curtain.Scripted = true; // la cortina queda como está hasta que pase
             yield return Calm(12f);
-            Sfx("golpes_ventana", refs.luisWindow.transform.position, 0.35f);
-            yield return Wait(1.5f);
+            Sfx("golpes_ventana", refs.luisWindow.transform.position, 0.8f, 3f);
+            yield return Wait(1.8f);
+            Sfx("roce_vidrio", refs.luisWindow.transform.position, 0.7f, 2f);
             yield return Think("¿Qué es eso? ¿La ventana?");
             // Media cabeza y los deditos, asomados por el hueco que deja la cortina
             refs.windowBranch.SetActive(false);
@@ -897,9 +1036,13 @@ namespace JuegoDeMiedo
             Phone.ForceLower();
             refs.sleep.AutoBlink = false;
             P.InputLocked = true;
+            GameAudio.Duck(0.06f, 1.4f, 5f);
             yield return P.TurnToward(fig, 1.1f);
             refs.sleep.targetBlur = 0.12f;
-            Scare("latido", 0.9f);
+            Scare("susto_ventana");
+            Sobresalto.Golpe(0.9f, 1.2f);
+            Sobresalto.SetAngustia(0.75f, 0.09f);
+            float scratch = 4.5f;
             bool blinked = false;
             void OnBlink()
             {
@@ -910,13 +1053,13 @@ namespace JuegoDeMiedo
             refs.sleep.PlayerBlinked += OnBlink;
             Subtitles.Think("Hay alguien. Hay alguien ahí afuera, mirándome.");
             float stare = 0f, beat = 3.2f;
-            var eyeCam = P.playerCamera;
-            float fov = eyeCam.fieldOfView;
             while (!blinked)
             {
                 stare += Time.deltaTime;
                 // No puede sacarle los ojos de encima: la vista se le va cerrando sobre la ventana
-                eyeCam.fieldOfView = Mathf.Lerp(fov, 30f, Mathf.SmoothStep(0f, 1f, stare / 7f));
+                scratch -= Time.deltaTime;
+                if (scratch <= 0f) { scratch = UnityEngine.Random.Range(4f, 7f); GameAudio.PlayAt(SynthSounds.Get("roce_vidrio"), fig, SoundCategory.Sustos, 0.9f, 2.5f); }
+                P.Fov = Mathf.Lerp(70f, 30f, Mathf.SmoothStep(0f, 1f, stare / 7f));
                 if (stare > 2.2f)
                 {
                     KeyHint.Show("Espacio: pestañear", 0f);
@@ -927,16 +1070,17 @@ namespace JuegoDeMiedo
                 yield return null;
             }
             refs.sleep.PlayerBlinked -= OnBlink;
+            Sobresalto.SetAngustia(0f, 0.8f);
             KeyHint.Clear();
             Objective.Clear();
             refs.sleep.targetBlur = 0f;
             yield return Wait(1.8f); // se ve bien la rama
-            for (float t = 0, from = eyeCam.fieldOfView; t < 1.6f; t += Time.deltaTime)
+            for (float t = 0, from = P.Fov; t < 1.6f; t += Time.deltaTime)
             {
-                eyeCam.fieldOfView = Mathf.Lerp(from, fov, Mathf.SmoothStep(0f, 1f, t / 1.6f));
+                P.Fov = Mathf.Lerp(from, 70f, Mathf.SmoothStep(0f, 1f, t / 1.6f));
                 yield return null;
             }
-            eyeCam.fieldOfView = fov;
+            P.Fov = 70f;
             yield return Think("Es la rama. Es la rama del árbol, boludo.");
             P.InputLocked = false;
             refs.sleep.AutoBlink = true;
@@ -953,12 +1097,13 @@ namespace JuegoDeMiedo
 
         IEnumerator Paquete()
         {
+            GameAudio.Duck(0.2f, 4f, 2f);
             yield return Wait(4f);
             bool answered = false;
             refs.frontDoorHook.Set("Abrir la puerta", _ => { answered = true; refs.frontDoorHook.Clear(); });
             StartCoroutine(KnockUntil(() => answered));
-            yield return Wait(2f);
-            P.AddShake(0.2f);
+            Sobresalto.Golpe(0.8f, 0.9f);
+            yield return Wait(2.2f);
             yield return Think("¡¿Ey, ey, qué pasa?! ¿Quién golpea así a esta hora?");
             P.CanGetUp = true;
             yield return Think("Es la puerta de entrada.");
@@ -1014,7 +1159,6 @@ namespace JuegoDeMiedo
         }
 
         (Vector3 pos, Quaternion rot) packageHome;
-        float normalFov;
 
         IEnumerator OpenAfter(Door door, float seconds)
         {
@@ -1038,9 +1182,8 @@ namespace JuegoDeMiedo
         {
             while (!stop())
             {
-                Sfx("golpes_puerta", refs.frontDoor.transform.position + Vector3.up * 1.2f, 1f, 6f);
-                P.AddShake(0.05f);
-                yield return Wait(UnityEngine.Random.Range(3.5f, 6f));
+                float length = GolpesPuerta.On(refs.frontDoor).Bang();
+                yield return Wait(length + UnityEngine.Random.Range(1.6f, 3.4f));
             }
         }
 
@@ -1061,13 +1204,16 @@ namespace JuegoDeMiedo
         {
             yield return Calm(10f);
             // La tele explota a todo volumen
+            GameAudio.Duck(0.06f, 1.5f, 0.3f);
+            yield return Wait(1.6f);
+            GameAudio.PlayAt(SynthSounds.Get("estatica_fuerte"), refs.tvSpeaker.position, SoundCategory.Sustos, 1f, 12f);
+            Sobresalto.Golpe(0.7f, 0.8f);
             var music = GameAudio.Loop(refs.tvSpeaker.gameObject, SynthSounds.Get("musica_tele"), SoundCategory.Musica, 1.6f, 0.8f, 9f);
             SetTv(true);
             var cat = refs.gordito;
             cat.Show(true);
             cat.Place(refs.catOnSofaPoint.position, refs.catOnSofaPoint.eulerAngles.y);
             refs.package.SetActive(false); // ya no está (Luis todavía no lo sabe)
-            P.AddShake(0.3f);
             yield return Wait(1f);
             yield return LuisSays("¡¿Qué carajo?!");
             P.CanGetUp = true;
@@ -1106,7 +1252,7 @@ namespace JuegoDeMiedo
             yield return Say(m, "Andá a dormir, Lu. Es tardísimo.");
             Talking(false);
             StartCoroutine(MomGoesToBed());
-            StartCoroutine(WalkAndHide(cat, new Vector3(0.9f, 0f, 3.9f)));
+            StartCoroutine(CatLeaves(cat));
             yield return WaitLyingDown("Volvé a tu cama y acostate.");
             yield return Calm(12f);
             yield return FadeOutToNext();
@@ -1135,6 +1281,7 @@ namespace JuegoDeMiedo
             var jacketWatch = StartCoroutine(JacketMan());
             yield return UntilHint(() => water && !jacketTalking, "Servite agua en la canilla de la cocina (E).", 20f, 40f, To(refs.sinkHook));
             StopCoroutine(jacketWatch);
+            Sobresalto.SetAngustia(0f, 0.5f);
             refs.jacketMan.SetActive(false);
             refs.jacketReal.SetActive(true);
             refs.kitchenSwitch.usable = true;
@@ -1147,7 +1294,7 @@ namespace JuegoDeMiedo
             refs.clock.JumpTo(2, 30);
             yield return Wait(8f);
             yield return refs.lamp.BurnOut();
-            P.AddShake(0.08f);
+            Sobresalto.Golpe(0.5f, 0.6f);
             yield return Think("Nah, bueno. Lo que faltaba.");
             yield return Think("Se quemó. La puta madre.");
             yield return Calm(15f);
@@ -1175,13 +1322,16 @@ namespace JuegoDeMiedo
                 if (looking && !spotted && dist > 2.4f)
                 {
                     spotted = true;
-                    Scare("latido", 0.8f);
+                    Scare("susto_campera");
+                    Sobresalto.Golpe(0.85f, 1.1f);
+                    Sobresalto.SetAngustia(0.5f, 0.15f);
                     Subtitles.Comment("¿Hay... alguien ahí? En el rincón...");
                 }
                 if (looking && dist <= 2.4f) break;
                 yield return null;
             }
             jacketTalking = true;
+            Sobresalto.SetAngustia(0f, 0.5f);
             refs.jacketMan.SetActive(false);
             refs.jacketReal.SetActive(true);
             yield return Think("Es la campera del abuelo.");
@@ -1196,10 +1346,14 @@ namespace JuegoDeMiedo
         IEnumerator Tormenta()
         {
             refs.weather.SetStorm(true);
+            yield return Wait(3f);
+            GameAudio.Duck(0.1f, 0.8f, 2f);
+            StartCoroutine(refs.weather.Strike(true, 0.5f));
+            yield return Wait(0.8f);
             LightSwitch.SetHousePower(false);
             Phone.Wifi = false;
-            yield return Wait(3f);
-            yield return refs.weather.Strike(true, 1.2f);
+            GameAudio.Play2D(SynthSounds.Get("corte_luz"), SoundCategory.Sustos, 0.9f);
+            Sobresalto.Golpe(0.5f, 0.8f);
             yield return Wait(2f);
             yield return Think("Se cortó la luz. Y el wifi.");
             yield return Think("¿Y el Gordito? Se debe estar mojando, pobre.");
@@ -1220,12 +1374,13 @@ namespace JuegoDeMiedo
             refs.curtain.Scripted = true; // que no la cierre justo ahora
             Talking(true);
             StartCoroutine(P.TurnToward(glass, 0.5f));
+            GameAudio.Duck(0.06f, 1.2f, 4f);
+            yield return Wait(1f);
             refs.catSilhouette.SetActive(true);
-            yield return Wait(0.6f);
-            yield return refs.weather.Strike(false, 0.8f);
-            Scare("violonchelo", 0.7f);
-            P.AddShake(0.25f);
-            yield return Wait(0.8f);
+            GameAudio.Play2D(SynthSounds.Get("trueno_encima"), SoundCategory.Sustos, 1f);
+            Scare("susto_gordito");
+            Sobresalto.Golpe(1f, 1.2f);
+            yield return refs.weather.Strike(true, 3f);
             yield return LuisSays("¡La puta madre!");
             yield return refs.weather.Strike(false, 2f);
             yield return Think("Es... es el Gordito. Está todo mojado.");
@@ -1235,57 +1390,172 @@ namespace JuegoDeMiedo
             yield return UntilHint(() => opened, "Abrile la ventana al Gordito (E en la ventana).", 15f, 30f, To(refs.luisWindow));
             refs.luisWindow.Clear();
             S.abrioVentanaGordito = true;
-            refs.luisSash.SetOpen(true);
-            yield return Wait(0.5f);
-            refs.catSilhouette.SetActive(false);
-            Sfx("maullido", glass, 0.6f);
-            // Entra por la ventana, salta al piso y se mete abajo de la cama
-            var cat = refs.gordito;
-            cat.Show(true);
-            cat.Place(new Vector3(-0.15f, 3.95f, 2.1f), 90f);
-            Subtitles.Think("Vení, vení. Pobrecito.");
-            yield return cat.WalkTo(new Vector3(0.08f, 3.95f, 2.1f), 0.5f);
-            yield return MoveBox(cat.transform, new Vector3(0.75f, 3.0f, 2.45f), 0.45f, 0.25f);
-            Sfx("paso", cat.transform.position, 0.3f);
-            yield return Wait(1.2f);
-            refs.peePuddle.SetActive(true);
-            yield return Wait(0.8f);
-            yield return cat.WalkTo(new Vector3(0.33f, 3.0f, 1.7f), 1.3f);
-            yield return cat.WalkTo(new Vector3(1.0f, 3.0f, 1.15f), 1.3f);
-            cat.Show(false);
-            refs.luisSash.SetOpen(false);
+            yield return CatAndSocks(glass);
             refs.curtain.Scripted = false;
-
-            // El pis
-            float walked = 0f;
-            Vector3 last = P.transform.position;
-            // Con cartel: si uno se queda quieto, o se fue al baño, igual sabe cómo seguir. El pis está en la pieza, no vale pisarlo en otro lado
-            yield return UntilHint(() =>
-            {
-                if (InRoom) walked += Vector3.Distance(last, P.transform.position);
-                last = P.transform.position;
-                return refs.peeZone.PlayerInside || (InRoom && walked > 1.5f) || P.IsLying;
-            }, "Cerrá la cortina y acostate.", 15f, 30f, WayToBed);
-            if (!P.IsLying)
-            {
-                Sfx("pis", P.transform.position, 0.6f);
-                yield return Think("¿Qué...? Está mojado.");
-                yield return Think("Qué asco. El Gordito se hizo pis.");
-                yield return Think("Bueno, mañana lo limpio.");
-                S.seSacoMedias = true;
-                refs.socksOnFloor.SetActive(true);
-                yield return Think("Me saco las medias. Qué asco.");
-            }
             yield return WaitLyingDown("Cerrá la cortina y acostate.");
             yield return Calm(15f);
             yield return FadeOutToNext();
+        }
+
+        /// <summary>
+        /// El Gordito entra empapado, se sacude, va derecho a los pies de Luis y le hace pis en las medias. Luis no se puede ir:
+        /// lo mira pasar. Después el gato se mete abajo de la cama y Luis se saca las medias, una por una.
+        /// </summary>
+        IEnumerator CatAndSocks(Vector3 glass)
+        {
+            Phone.ForceLower();
+            if (refs.carry.Held != null) refs.carry.DropOnFloor();
+            P.InputLocked = true;
+            var stand = new Vector3(1.28f, 3f, 2.45f);
+            refs.luisSash.SetOpen(true);
+            yield return P.GuideTo(stand, glass + Vector3.down * 0.35f, 0.9f);
+            P.InputLocked = true;
+            refs.catSilhouette.SetActive(false);
+            var cat = refs.gordito;
+            var ct = cat.transform;
+            cat.Show(true);
+            cat.Place(new Vector3(-0.35f, 3.95f, 2.3f), 90f);
+            Sfx("maullido", glass, 0.9f);
+            Subtitles.Think("Vení, vení. Pobrecito.");
+            yield return cat.WalkTo(new Vector3(0.06f, 3.95f, 2.12f), 0.6f);
+            yield return Wait(0.35f);
+            // Salta al piso
+            var drop = new Vector3(0.6f, 3f, 2.35f);
+            StartCoroutine(P.TurnToward(drop + Vector3.up * 0.15f, 0.55f));
+            yield return MoveBox(ct, drop, 0.42f, 0.22f);
+            Sfx("gato_salto", drop, 0.9f);
+            P.InputLocked = true;
+            refs.luisSash.SetOpen(false);
+            // Se sacude el agua
+            yield return Wait(0.5f);
+            Sfx("toalla", drop, 0.5f, 1f);
+            var water = new Color(0.75f, 0.82f, 0.95f, 0.55f);
+            for (float t = 0f, next = 0f; t < 1.1f; t += Time.deltaTime)
+            {
+                ct.rotation = Quaternion.Euler(0f, 90f + Mathf.Sin(t * 55f) * 7f, Mathf.Sin(t * 62f) * 17f);
+                if ((next -= Time.deltaTime) <= 0f) { next = 0.09f; Gotas.Splash(ct.position + Vector3.up * 0.25f, water, 9, 1.5f, 3f); }
+                yield return null;
+            }
+            ct.rotation = Quaternion.Euler(0f, 90f, 0f);
+            yield return Think("Pará, pará, que me mojás todo.");
+            // Deja el celular en la cama con la linterna prendida: si no, no se ve nada
+            var torch = BedTorch();
+            refs.sleep.targetBlur = 0f;
+
+            // Va derecho a los pies y se da vuelta
+            refs.feet.Show(stand, 270f);
+            StartCoroutine(P.TurnToward(stand + new Vector3(-0.42f, 0.02f, 0f), 1.4f));
+            yield return cat.WalkTo(new Vector3(0.94f, 3f, 2.18f), 0.8f);
+            P.InputLocked = true;
+            Sfx("maullido_corto", ct.position, 0.8f);
+            for (float t = 0f, y0 = ct.eulerAngles.y; t < 0.7f; t += Time.deltaTime)
+            {
+                ct.SetPositionAndRotation(Vector3.Lerp(new Vector3(0.94f, 3f, 2.18f), new Vector3(0.68f, 3f, 2.45f), t / 0.7f), Quaternion.Euler(0f, Mathf.LerpAngle(y0, 275f, t / 0.7f), 0f));
+                yield return null;
+            }
+            yield return Wait(0.4f);
+            // Se agacha...
+            for (float t = 0f; t < 0.5f; t += Time.deltaTime)
+            {
+                ct.rotation = Quaternion.Euler(-13f * t / 0.5f, 275f, 0f);
+                ct.localScale = new Vector3(1.04f, 1f - 0.16f * t / 0.5f, 1f);
+                yield return null;
+            }
+            // ...y pis
+            var yellow = new Color(0.85f, 0.72f, 0.2f, 0.75f);
+            var jet = Gotas.Create(new Vector3(0.92f, 3.13f, 2.45f), new Vector3(0.8f, -0.4f, 0f), yellow, 190f, 0.75f, 3f, 0.006f, 3.01f);
+            jet.Play();
+            GameAudio.PlayAt(SynthSounds.Get("pis_chorro"), ct.position, SoundCategory.Efectos, 1f, 1.5f);
+            refs.peePuddle.SetActive(true);
+            var puddle = refs.peePuddle.transform;
+            bool noticed = false;
+            for (float t = 0f; t < 5.2f; t += Time.deltaTime)
+            {
+                float k = t / 5.2f;
+                float grow = Mathf.Sqrt(k);
+                puddle.localScale = new Vector3(grow, 1f, grow * Mathf.Lerp(0.75f, 1f, k));
+                refs.feet.SetWet(Mathf.Clamp01(k * 1.25f - 0.15f));
+                if (!noticed && t > 1.6f) { noticed = true; Subtitles.Think("¿Qué...? ¿Por qué está calentito?"); }
+                yield return null;
+            }
+            jet.Stop();
+            Destroy(jet.gameObject, 1f);
+            puddle.localScale = Vector3.one;
+            refs.feet.SetWet(1f);
+            yield return Wait(0.5f);
+            StartCoroutine(refs.feet.Lift(0, 0.55f, 0.3f));
+            Sfx("pis_pisar", stand, 1f);
+            Sobresalto.Golpe(0.3f, 0.5f);
+            Subtitles.Say("Luis", "¡NO! ¡Gordito, la concha de tu hermana!");
+            // Se raja abajo de la cama
+            Sfx("gato_bufido", ct.position, 1f);
+            ct.localScale = Vector3.one;
+            var foot = new Vector3(1.05f, 3f, 2.2f);
+            StartCoroutine(P.TurnToward(foot + Vector3.up * 0.1f, 0.5f));
+            yield return cat.WalkTo(foot, 2.4f);
+            ct.localScale = new Vector3(1f, 0.5f, 1f);
+            yield return cat.WalkTo(UnderBed, 3f);
+            CatUnderBed();
+            P.InputLocked = true;
+            yield return Wait(0.6f);
+            yield return Think("Abajo de la cama. Genial.");
+
+            // Las medias
+            yield return P.TurnToward(stand + new Vector3(-0.42f, 0.02f, 0f), 0.9f);
+            StartCoroutine(refs.feet.Lift(0, 0f, 0.3f));
+            Sfx("pis_pisar", stand, 0.9f);
+            P.InputLocked = true;
+            Subtitles.Think("Qué asco. Tengo las dos medias empapadas.");
+            foreach (Transform c in refs.socksOnFloor.transform) c.gameObject.SetActive(false);
+            refs.socksOnFloor.SetActive(true);
+            for (int i = 0; i < 2; i++)
+            {
+                Objective.Set(i == 0 ? "Sacate las medias (E)." : "Sacate la otra media (E).");
+                KeyHint.Show("E: sacarse la media", 0f);
+                yield return Until(() => Inp.Down(UnityEngine.InputSystem.Key.E) && !PauseMenu.IsPaused);
+                KeyHint.Clear();
+                Objective.Clear();
+                yield return refs.feet.TakeOff(i, P.playerCamera.transform, refs.socksOnFloor.transform.GetChild(i));
+            }
+            S.seSacoMedias = true;
+            yield return Think("Mañana lo limpio. Ahora no puedo más.");
+            GameAudio.PlayAt(SynthSounds.Get("click"), torch.transform.position, SoundCategory.Efectos, 0.4f, 1f, 1.5f);
+            Destroy(torch);
+            yield return P.TurnToward(refs.bed.headPoint.position, 0.9f);
+            refs.feet.Hide();
+            P.InputLocked = false;
+        }
+
+        GameObject BedTorch()
+        {
+            var go = new GameObject("Linterna_En_La_Cama");
+            go.transform.SetPositionAndRotation(new Vector3(1.75f, 4.25f, 1.55f), Quaternion.LookRotation(new Vector3(-0.72f, -1.2f, 0.85f)));
+            var l = go.AddComponent<Light>();
+            l.type = LightType.Spot;
+            l.color = new Color(0.95f, 0.97f, 1f);
+            l.intensity = 2.4f; l.range = 5f; l.spotAngle = 95f; l.innerSpotAngle = 30f;
+            l.shadows = LightShadows.Soft; l.shadowNearPlane = 0.1f;
+            GameAudio.PlayAt(SynthSounds.Get("click"), go.transform.position, SoundCategory.Efectos, 0.4f, 1f, 1.5f);
+            return go;
+        }
+
+        static readonly Vector3 UnderBed = new Vector3(1.05f, 3f, 1.25f);
+
+        void CatUnderBed()
+        {
+            var cat = refs.gordito;
+            cat.Show(true);
+            cat.Place(UnderBed, 0f);
+            cat.transform.localScale = new Vector3(1f, 0.5f, 1f);
+            refs.underBed.lines = new[] { "Está hecho una bolita, temblando. No quiere salir.", "Gordito... Vení. ...Nada.", "Está mirando fijo algo. Atrás mío." };
         }
 
         IEnumerator WindowKnocks(Func<bool> stop)
         {
             while (!stop())
             {
-                Sfx("golpes_ventana", refs.luisWindow.transform.position, 0.8f);
+                GameAudio.PlayAt(SynthSounds.Get("golpes_ventana"), refs.luisWindow.transform.position, SoundCategory.Sustos, 1f, 4f);
+                P.AddShake(0.015f);
                 yield return Wait(UnityEngine.Random.Range(2.5f, 4.5f));
             }
         }
@@ -1298,6 +1568,7 @@ namespace JuegoDeMiedo
         {
             refs.leakDrip.SetActive(true);
             refs.leakSpot.gameObject.SetActive(true);
+            CatUnderBed();
             yield return Wait(5f);
             yield return Think("¿Y eso? ...Gotea.");
             yield return Think("La puta madre, se va a mojar todo.");
@@ -1311,8 +1582,9 @@ namespace JuegoDeMiedo
             refs.bowlShelfHook.Clear();
 
             // Se cae otro bowl con un estruendo
+            GameAudio.Duck(0.1f, 0.5f, 2f);
             Scare("bowl", 1f);
-            P.AddShake(0.2f);
+            Sobresalto.Golpe(0.75f, 0.8f);
             var bowl = refs.bowl;
             bowl.Locked = false;
             bowl.gameObject.SetActive(true);
@@ -1333,17 +1605,23 @@ namespace JuegoDeMiedo
             // Mamá pegadísima atrás
             var m = refs.mariana;
             var cam = P.playerCamera.transform;
-            Vector3 spot = SpotBehind(cam);
             Phone.ForceLower();
+            // Primero el silencio y una luz que tiembla desde atrás. Recién después se da vuelta
+            GameAudio.Duck(0.05f, 2.2f, 4f);
+            yield return Wait(0.9f);
+            P.InputLocked = true;
+            Vector3 spot = SpotBehind(cam);
             m.Show(true);
             m.Place(spot, 0f);
             m.Face(P.transform.position, true);
-            P.InputLocked = true;
-            Scare("violonchelo", 1.2f);
+            GiveCandle(m);
+            GameAudio.PlayAt(SynthSounds.Get("paso_ella"), spot, SoundCategory.Sustos, 0.6f, 1f);
+            yield return Wait(1.1f);
+            Scare("susto_atras");
+            Sobresalto.Golpe(1f, 1.2f);
             yield return P.TurnToward(m.transform.position + Vector3.up * 1.55f, 0.35f);
             P.InputLocked = true;
-            P.AddShake(0.35f);
-            yield return Wait(0.8f);
+            yield return Wait(1.2f);
             yield return Say(m, "¿Qué hacés despierto todavía?");
             yield return LuisSays("¡Mamá! Me... me re asustaste. Hay una gotera en mi pieza.");
             m.voiceClip = "balbuceo";
@@ -1425,6 +1703,8 @@ namespace JuegoDeMiedo
 
         IEnumerator MamaDesaparece()
         {
+            refs.gordito.Show(false);
+            refs.underBed.lines = new[] { "El Gordito no está más. ¿Por dónde salió?", "Nada. Ni un pelo." };
             refs.mariana.Show(false); // la cama está vacía: mamá está en el baño
             yield return Wait(4f);
             yield return Think("Se fue pero sigue con nosotros.");
@@ -1432,8 +1712,8 @@ namespace JuegoDeMiedo
             yield return Think("Estoy todo cagado. Voy a ver a mi mamá.");
             P.CanGetUp = true;
             refs.momDoor.SetAngleInstant(-30f);
-            refs.momCurtain.SetClosed(false);
-            refs.momCurtain.flapping = true;
+            refs.momCurtain.flapping = true; // la ventana está abierta de par en par y la cortina vuela adentro de la pieza
+            GameAudio.Loop(refs.momCurtain.gameObject, SynthSounds.Get("cortina_viento"), SoundCategory.Ambiente, 0.9f, 1f, 1.5f);
             refs.momSash.SetAngleInstant(75f);
             yield return UntilHint(() => refs.momRoomZone.PlayerInside, "Andá a la pieza de mamá, al fondo del pasillo.", 30f, 45f, To(refs.momBedPoint));
             yield return Wait(0.6f);
@@ -1441,19 +1721,25 @@ namespace JuegoDeMiedo
             yield return LuisSays("¿Ma?");
             yield return Wait(1.2f);
             refs.weather.StartCoroutine(refs.weather.Strike(true, 1f));
+            Sobresalto.SetAngustia(0.45f, 0.2f);
             yield return LuisSays("¡¿Mami?!");
             yield return Think("La cama vacía. La ventana abierta...");
             yield return Wait(2.5f);
 
             var m = refs.mariana;
             // Sale del baño de golpe, con un susto
+            GameAudio.Duck(0.05f, 1.6f, 4f);
+            yield return Wait(1.4f);
             m.Show(true);
             m.Place(new Vector3(refs.momBathPoint.position.x, 3f, 1.25f), 0f);
             m.Face(P.transform.position, true);
             Talking(true);
+            GiveCandle(m);
             refs.momBathDoor.SetOpen(true);
-            Scare("violonchelo", 1f);
-            P.AddShake(0.35f);
+            GameAudio.PlayAt(SynthSounds.Get("golpe_solo"), refs.momBathDoor.transform.position, SoundCategory.Sustos, 1f, 5f);
+            Scare("susto_corto");
+            Sobresalto.SetAngustia(0f, 0.4f);
+            Sobresalto.Golpe(0.95f, 1.1f);
             yield return P.TurnToward(m.transform.position + Vector3.up * 1.5f, 0.45f);
             yield return m.WalkTo(refs.momBathPoint.position, 1.1f);
             m.Face(P.transform.position);
@@ -1462,9 +1748,7 @@ namespace JuegoDeMiedo
             yield return Say(m, "A ver, tranquilo. Tratá de respirar.");
             yield return Say(m, "Andá a tu cama e intentá dormir, como hablamos en la cena.");
             yield return Say(m, "Si te sigue dando mucho miedo, venís para mi pieza y vemos qué hacemos.");
-            refs.momCurtain.flapping = false;
-            refs.momCurtain.SetClosed(true);
-            refs.momSash.SetOpen(false);
+            CloseMomWindow();
             Talking(false);
             StartCoroutine(MomBackToBed(m));
             yield return WaitLyingDown("Volvé a tu pieza y acostate.");
@@ -1473,6 +1757,14 @@ namespace JuegoDeMiedo
             refs.momBathDoor.SetAngleInstant(0f);
             yield return Calm(15f);
             yield return FadeOutToNext();
+        }
+
+        void CloseMomWindow()
+        {
+            refs.momCurtain.flapping = false;
+            refs.momCurtain.SetClosed(true);
+            refs.momSash.SetOpen(false);
+            GameAudio.StopLoop(refs.momCurtain.gameObject);
         }
 
         /// <summary>Espera a que Luis salga de la pieza y se acuesta.</summary>
@@ -1506,51 +1798,52 @@ namespace JuegoDeMiedo
             Sfx("bostezo", P.transform.position + Vector3.up * 1.5f, 0.6f);
             P.walkSpeed = baseWalk * 0.6f;
 
-            // La silueta al fondo
+            // La música arranca bajito y no para de crecer hasta que elige
+            hallMusic = MusicaPasillo.Begin(P);
+            // Por abajo de la puerta de mamá se ve la luz de una vela. Y contra esa luz, alguien
+            underDoor.SetActive(true);
             var sil = refs.hallSilhouette;
             sil.SetActive(true);
             Objective.Set("Seguí por el pasillo hacia la pieza de mamá.");
             yield return Until(() => P.IsInView(sil.transform.position + Vector3.up) || P.transform.position.x > 7f);
-            yield return Wait(1.2f);
+            yield return Wait(0.5f);
+            Scare("susto_pasillo");
+            Sobresalto.Golpe(0.7f, 1f);
+            yield return Wait(1.3f);
+            // Pestañea, y cuando abre los ojos ya no hay nadie
+            StartCoroutine(refs.sleep.Blink(0.18f, 0.2f, 0.4f));
+            yield return Wait(0.26f);
             sil.SetActive(false);
-            StartCoroutine(refs.sleep.Blink(0.18f, 0.15f, 0.4f));
+            hallMusic.goal = 0.42f;
 
             // El chistido antes de llegar
             yield return Until(() => P.transform.position.x > 6.8f || !refs.hallZone.PlayerInside);
             if (refs.hallZone.PlayerInside)
             {
                 GameAudio.PlayAt(SynthSounds.Get("chistido"), P.transform.position + new Vector3(-2f, 1.5f, 0.6f), SoundCategory.Sustos, 1f, 2f);
-                P.AddShake(0.15f);
+                Sobresalto.Golpe(0.5f, 0.7f);
                 yield return Wait(1.2f);
                 yield return Think("La puta madre...");
                 yield return Think("¿Qué hago? ¿Me voy con mi mamá, o me vuelvo a mi pieza, prendo la linterna y cierro?");
                 GameAudio.PlayAt(SynthSounds.Get("voz_hombre_extrana"), P.transform.position + new Vector3(-1.5f, 1.6f, 0.5f), SoundCategory.Voces, 0.8f, 2f);
                 yield return Wait(Subtitles.Say("¿?", "No te recomiendo entrar ahí.") + 0.3f);
             }
-            // La música sube y la cámara se pone inquieta hasta que el jugador decide
-            var tension = new GameObject("Tension_Pasillo");
-            var tensionSrc = GameAudio.Loop(tension, SynthSounds.Get("tension"), SoundCategory.Musica, 0.05f, 0f);
-            var heart = new GameObject("Latido_Pasillo");
-            var heartSrc = GameAudio.Loop(heart, SynthSounds.Get("latido"), SoundCategory.Sustos, 0.1f, 0f);
-            float decideT = 0f;
+            // La música sube y la vista se tuerce hasta que el jugador decide
+            hallMusic.goal = 1f;
+            hallMusic.perSecond = 0.013f;
             canDecideHallway = true;
             requireDoorClosed = true;
             P.CanGetUp = true;
             Objective.Set("Elegí: tocá la puerta de mamá (E)...\no volvé a tu pieza, cerrá la puerta y acostate.");
             while (!knockedMom && !P.IsLying)
             {
-                decideT += Time.deltaTime;
-                float k = Mathf.Clamp01(decideT / 45f);
-                tensionSrc.baseVolume = Mathf.Lerp(0.05f, 0.9f, k);
-                heartSrc.baseVolume = Mathf.Lerp(0.1f, 0.8f, k);
-                tensionSrc.Apply(); heartSrc.Apply();
-                heart.GetComponent<AudioSource>().pitch = Mathf.Lerp(0.9f, 1.7f, k);
-                P.AddShake(Mathf.Lerp(0.004f, 0.03f, k));
+                // Encerrado en su pieza afloja un poco; en el pasillo no da respiro
+                hallMusic.goal = InRoom && refs.luisDoor.IsFullyClosed ? 0.35f : 1f;
                 yield return null;
             }
             P.CanGetUp = false;
-            Destroy(tension);
-            Destroy(heart);
+            hallMusic.Cut();
+            hallMusic = null;
             Objective.Clear();
             P.walkSpeed = baseWalk;
             requireDoorClosed = false;
@@ -1565,6 +1858,8 @@ namespace JuegoDeMiedo
                 yield break;
             }
             refs.sleep.targetBlur = 0.4f;
+            underDoor.SetActive(false);
+            yield return Wait(1.5f);
             yield return Think("¿Quién carajo dijo eso? Bueno, ya fue, se terminó. La puerta está cerrada.");
             yield return Calm(10f);
             yield return FadeOutToNext();
@@ -1602,6 +1897,8 @@ namespace JuegoDeMiedo
             S.sillaConCosas = refs.chairSpot.IsFilled;
             endingStarted = true;
             PauseMenu.Blocked = true;
+            GameAudio.Duck(0f, 3.5f, 3f); // un silencio raro, y...
+            yield return Wait(2.2f);
             P.InputLocked = true;
             yield return Screamer();
             ScreenFader.Instance.SetAlpha(1f);
@@ -1611,25 +1908,41 @@ namespace JuegoDeMiedo
             else yield return BadEnding();
         }
 
+        /// <summary>Pone a la mujer de manera que su CARA quede en ese punto, mirando a la cámara (está encorvada: la cabeza no está arriba de los pies).</summary>
+        void FaceAt(Vector3 point)
+        {
+            var w = refs.mujer.transform;
+            Vector3 back = P.playerCamera.transform.position - point;
+            back.y = 0f;
+            if (back.sqrMagnitude > 0.0004f) w.rotation = Quaternion.LookRotation(back);
+            w.position += point - HerFace.position;
+        }
+
+        Transform herFace;
+        Transform HerFace => herFace != null ? herFace : herFace = refs.mujer.transform.Find("Cuerpo/Cabeza");
+
         IEnumerator Screamer(float hold = 0.9f)
         {
             var w = refs.mujer.transform;
             var cam = P.playerCamera.transform;
             refs.mujer.SetActive(true);
             Vector3 fwd = cam.forward;
-            w.position = cam.position + fwd * 0.75f - Vector3.up * 2.05f;
-            w.rotation = Quaternion.LookRotation(new Vector3(-fwd.x, 0, -fwd.z));
+            FaceAt(cam.position + fwd * 1.5f);
             var flash = new GameObject("Luz_Screamer").AddComponent<Light>();
             flash.type = LightType.Point;
-            flash.transform.position = cam.position + Vector3.up * 0.2f;
-            flash.intensity = 3f;
+            flash.transform.position = cam.position + cam.right * 0.28f - cam.up * 0.22f; // de abajo y de costado
+            flash.intensity = 1.6f;
             flash.range = 3f;
             flash.color = new Color(0.9f, 0.95f, 1f);
-            Scare("screamer", 1.3f);
+            Scare("screamer", 1f);
+            Sobresalto.Golpe(1f, 1.6f);
             for (float t = 0; t < hold; t += Time.deltaTime)
             {
-                P.AddShake(0.5f);
-                w.position += -w.forward * 0f + (cam.position - (w.position + Vector3.up * 2.05f)) * Time.deltaTime * 2f;
+                P.AddShake(0.1f);
+                // Se viene encima, rápido al principio, y la cabeza le tiembla
+                float near = Mathf.Lerp(1.5f, 0.74f, 1f - Mathf.Pow(1f - Mathf.Clamp01(t / hold), 3f));
+                FaceAt(cam.position + cam.forward * near + cam.up * 0.06f + UnityEngine.Random.insideUnitSphere * 0.02f);
+                flash.intensity = UnityEngine.Random.Range(0.25f, 0.7f);
                 yield return null;
             }
             Destroy(flash.gameObject);
@@ -1645,7 +1958,7 @@ namespace JuegoDeMiedo
         {
             PauseMenu.Blocked = true;
             P.InputLocked = true;
-            Sfx("golpes_puerta", refs.momDoor.transform.position + Vector3.up, 0.15f);
+            Sfx("golpe_solo", refs.momDoor.transform.position + Vector3.up, 0.25f);
             yield return Wait(1.5f);
             Phone.ForceLower();
             refs.momDoor.Scripted = true;
@@ -1696,6 +2009,11 @@ namespace JuegoDeMiedo
             refs.momDoor.SetAngleInstant(-95f);
             refs.momDoor.locked = false;
             refs.gordito.Show(false);
+            refs.catThings.SetActive(false); // ni gatera, ni plato: nunca hubo gato
+            underDoor.SetActive(false);
+            refs.underBed.lines = new[] { "Pelusa. Ni un pelo de gato." };
+            refs.dinnerSet.SetActive(false);
+            Sobresalto.Calmar();
             // Luz de día nublado en toda la casa (la escena se vuelve a cargar al salir al menú)
             RenderSettings.ambientLight = new Color(0.55f, 0.56f, 0.58f);
             RenderSettings.fog = false;
@@ -1817,6 +2135,19 @@ namespace JuegoDeMiedo
             StartCoroutine(AlternativeEnding());
         }
 
+        /// <summary>Para probar: salta al susto y al final malo, sin jugar la noche.</summary>
+        public void JumpToBadEnding()
+        {
+            phaseToken++;
+            StopAllCoroutines();
+            Subtitles.Clear();
+            Objective.Clear();
+            Setup(Checkpoint.CalmaFalsa);
+            endingStarted = true;
+            IEnumerator Both() { yield return Wait(3f); P.InputLocked = true; yield return Screamer(); yield return Wait(1f); yield return BadEnding(); }
+            StartCoroutine(Both());
+        }
+
         IEnumerator BadEnding()
         {
             // Se despierta sin poder moverse, con la mujer todavía ahí
@@ -1828,32 +2159,73 @@ namespace JuegoDeMiedo
             refs.mujer.SetActive(true);
             w.position = foot;
             w.rotation = Quaternion.LookRotation(new Vector3(head.position.x - foot.x, 0, head.position.z - foot.z));
-            var breath = GameAudio.Play2D(SynthSounds.Get("respiracion"), SoundCategory.Efectos, 0.8f);
+            GameAudio.Play2D(SynthSounds.Get("susto_cama"), SoundCategory.Sustos, 0.8f);
+            var breath = GameAudio.Play2D(SynthSounds.Get("respira_agitado"), SoundCategory.Efectos, 0.7f);
+            var her = GameAudio.Loop(refs.mujer, SynthSounds.Get("respira_ella"), SoundCategory.Sustos, 1f, 0.6f, 1.5f);
+            Sobresalto.SetAngustia(0.9f, 0.12f);
             P.InputLocked = true;
             yield return fader.FadeTo(0f, 1.5f);
             Scare("latido", 1f);
             yield return Wait(Subtitles.Think("No me puedo mover.") + 0.3f);
             yield return Wait(Subtitles.Think("No me puedo mover. No me puedo mover.") + 0.3f);
-            Vector3 start = w.position;
-            Vector3 end = head.position + (foot - head.position).normalized * 0.75f;
-            end.y = start.y;
+            Vector3 start = HerFace.position;
+            Vector3 end = head.position + Vector3.ProjectOnPlane(foot - head.position, Vector3.up).normalized * 0.7f + Vector3.up * 0.42f;
+            float beat = 0f;
+            // La claridad fría del amanecer le va mostrando la cara a medida que se acerca, y late con el corazón
+            var dawn = new GameObject("Luz_Amanecer").AddComponent<Light>();
+            dawn.type = LightType.Spot;
+            dawn.color = new Color(0.62f, 0.74f, 1f);
+            dawn.range = 5f; dawn.spotAngle = 62f; dawn.innerSpotAngle = 20f;
+            dawn.intensity = 0f;
+            Vector3 side = Vector3.Cross(Vector3.up, (foot - head.position).normalized);
+            float lit = 0f;
+            void LightHer(float power)
+            {
+                // De costado y un poco de abajo: media cara queda en sombra
+                dawn.transform.position = head.position + side * 1.15f + Vector3.up * 0.35f;
+                dawn.transform.LookAt(HerFace.position - Vector3.up * 0.1f);
+                dawn.intensity = power;
+            }
             for (float t = 0; t < 7f; t += Time.deltaTime)
             {
-                w.position = Vector3.Lerp(start, end, Mathf.SmoothStep(0, 1, t / 7f));
-                if (UnityEngine.Random.value < 0.01f) Scare("latido", 0.9f);
+                lit = Mathf.MoveTowards(lit, 0f, Time.deltaTime * 1.6f);
+                LightHer(Mathf.Lerp(0.5f, 2.6f, t / 7f) * (1f + lit));
+                if (beat - Time.deltaTime <= 0f) lit = 0.7f;
+                FaceAt(Vector3.Lerp(start, end, Mathf.SmoothStep(0, 1, t / 7f)));
+                // No puede dejar de mirarle la cara
+                P.LookAtPoint(Vector3.Lerp(P.playerCamera.transform.position + P.playerCamera.transform.forward * 2f, HerFace.position, Mathf.Clamp01(Time.deltaTime * 4f)));
+                if ((beat -= Time.deltaTime) <= 0f) { beat = Mathf.Lerp(1.6f, 0.7f, t / 7f); Scare("latido", 0.9f); GameAudio.PlayAt(SynthSounds.Get("paso_ella"), w.position, SoundCategory.Sustos, 0.8f, 2f); }
                 yield return null;
             }
-            yield return Wait(1.2f);
-            Scare("screamer", 1.4f);
-            for (float t = 0; t < 0.8f; t += Time.deltaTime)
+            GameAudio.StopLoop(refs.mujer);
+            if (breath != null) breath.Stop();
+            GameAudio.Duck(0f, 2f, 2f);
+            LightHer(0f); // se apaga todo y no se oye nada...
+            Vector3 lungeFrom = HerFace.position;
+            yield return Wait(1.6f);
+            // Otra luz, no la misma cambiada de tipo: a la luz que rebota no le gusta y deja de dibujar
+            Destroy(dawn.gameObject);
+            dawn = new GameObject("Luz_Final").AddComponent<Light>();
+            dawn.type = LightType.Point;
+            dawn.color = new Color(0.85f, 0.92f, 1f);
+            dawn.range = 3f;
+            Scare("screamer_final", 1f);
+            Sobresalto.Golpe(1f, 1.6f);
+            for (float t = 0; t < 1.1f; t += Time.deltaTime)
             {
-                P.AddShake(0.6f);
-                w.position = Vector3.Lerp(w.position, head.position + (foot - head.position).normalized * 0.35f - Vector3.up * 1.9f, Time.deltaTime * 6f);
+                P.AddShake(0.12f);
+                var eye = P.playerCamera.transform;
+                float k = 1f - Mathf.Pow(1f - Mathf.Clamp01(t / 0.8f), 3f);
+                FaceAt(Vector3.Lerp(lungeFrom, head.position + (lungeFrom - head.position).normalized * 0.64f, k) + UnityEngine.Random.insideUnitSphere * 0.02f);
+                P.LookAtPoint(HerFace.position);
+                dawn.transform.position = eye.position + eye.right * 0.28f - eye.up * 0.2f;
+                dawn.intensity = UnityEngine.Random.Range(0.25f, 0.7f);
                 yield return null;
             }
+            Destroy(dawn.gameObject);
             fader.SetAlpha(1f);
             refs.mujer.SetActive(false);
-            if (breath != null) breath.Stop();
+            Sobresalto.Calmar();
             yield return Wait(3f);
             yield return EndCards("Final: parálisis del sueño", "");
         }

@@ -58,3 +58,8 @@ Desktop.ini
 # Ejecutables armados
 /Build/
 /[Bb]uilds/
+
+# Sonidos armados (la licencia de las grabaciones no deja publicarlas sueltas; se rearman con Herramientas/sonidos)
+/Assets/_Juego/Resources/Sonidos/
+/Assets/_Juego/Resources/Sonidos.meta
+__pycache__/

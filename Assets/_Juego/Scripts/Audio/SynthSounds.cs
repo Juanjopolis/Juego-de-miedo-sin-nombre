@@ -5,17 +5,58 @@ using UnityEngine;
 namespace JuegoDeMiedo
 {
     /// <summary>
-    /// Sonidos provisorios generados por código (no hay archivos de audio todavía).
-    /// Cuando tengamos grabaciones o sonidos de Freesound, se reemplazan uno por uno:
-    /// el resto del juego pide los sonidos por nombre a esta clase.
+    /// El resto del juego pide los sonidos por nombre a esta clase. Primero busca la grabación en
+    /// Resources/Sonidos ("puerta.ogg", o variantes "puerta_1.ogg", "puerta_2.ogg"... que se van alternando).
+    /// Si no está, la reemplaza con un sonido generado por código.
     /// </summary>
     public static class SynthSounds
     {
         const int Rate = 44100;
         static readonly Dictionary<string, AudioClip> cache = new();
 
+        static readonly Dictionary<string, AudioClip[]> recorded = new();
+        static readonly Dictionary<string, int> last = new();
+
+        /// <summary>Las grabaciones que hay con ese nombre (vacío si no hay).</summary>
+        /// <summary>La grabación, o null si no está en Resources/Sonidos.</summary>
+        public static AudioClip RecordedOrNull(string name) { var l = Recorded(name); return l != null && l.Length > 0 ? l[0] : null; }
+
+        static AudioClip[] Recorded(string name)
+        {
+            if (recorded.TryGetValue(name, out var list)) return list;
+            var found = new List<AudioClip>();
+            var one = Resources.Load<AudioClip>("Sonidos/" + name);
+            if (one != null) found.Add(one);
+            for (int i = 1; i < 20; i++)
+            {
+                var v = Resources.Load<AudioClip>("Sonidos/" + name + "_" + i);
+                if (v == null) break;
+                found.Add(v);
+            }
+            return recorded[name] = found.ToArray();
+        }
+
+        /// <summary>Una variante puntual (para cosas sincronizadas, como los golpes de la puerta).</summary>
+        public static AudioClip Get(string name, int variant)
+        {
+            var list = Recorded(name);
+            return list.Length == 0 ? Get(name) : list[variant % list.Length];
+        }
+
+        /// <summary>Deja todo en memoria al empezar, así ningún susto se traba.</summary>
+        public static void Preload() => Resources.LoadAll<AudioClip>("Sonidos");
+
         public static AudioClip Get(string name)
         {
+            var list = Recorded(name);
+            if (list.Length > 0)
+            {
+                // Al azar, pero nunca dos veces seguidas la misma
+                last.TryGetValue(name, out int prev);
+                int pick = list.Length == 1 ? 0 : (prev + 1 + UnityEngine.Random.Range(0, list.Length - 1)) % list.Length;
+                last[name] = pick;
+                return list[pick];
+            }
             if (cache.TryGetValue(name, out var clip) && clip != null) return clip;
             clip = Build(name);
             if (clip != null) cache[name] = clip;

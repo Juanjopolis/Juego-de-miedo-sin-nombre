@@ -40,7 +40,7 @@ namespace JuegoDeMiedo
 
         public override void Interact(PlayerController player)
         {
-            GameAudio.PlayAt(SynthSounds.Get("click"), transform.position, SoundCategory.Efectos, 0.6f);
+            GameAudio.PlayAt(SynthSounds.Get("interruptor"), transform.position, SoundCategory.Efectos, 0.7f);
             if (!PowerOn) { Subtitles.Comment("No hay luz. Se cortó con la tormenta."); isOn = !isOn; Apply(); return; }
             if (!usable && !isOn) { Subtitles.Comment(notUsableThought); return; }
             isOn = !isOn;
@@ -71,6 +71,7 @@ namespace JuegoDeMiedo
         public static void SetHousePower(bool on)
         {
             PowerOn = on;
+            Apagon.Set(!on);
             foreach (var s in FindObjectsByType<LightSwitch>(FindObjectsInactive.Include)) s.Apply();
         }
     }

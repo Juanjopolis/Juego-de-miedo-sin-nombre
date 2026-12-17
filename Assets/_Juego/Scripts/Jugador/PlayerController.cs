@@ -138,6 +138,7 @@ namespace JuegoDeMiedo
             KeepSafe();
 
             float bob = 0f;
+            bool running = Inp.Held(Key.LeftShift);
             bool walking = guided || move.sqrMagnitude > 0.01f && controller.isGrounded;
             if (walking)
             {
@@ -148,7 +149,7 @@ namespace JuegoDeMiedo
                 {
                     stepTimer = 0.55f;
                     bool upstairs = transform.position.y > 1.5f;
-                    GameAudio.PlayAt(SynthSounds.Get(upstairs ? "paso_madera" : "paso"), transform.position, SoundCategory.Efectos, crouching ? 0.15f : 0.3f, 1f, Random.Range(0.9f, 1.1f));
+                    GameAudio.PlayAt(SynthSounds.Get(upstairs ? "paso_madera" : "paso"), transform.position, SoundCategory.Efectos, crouching ? 0.12f : running ? 0.42f : 0.28f, 1f, Random.Range(0.93f, 1.07f));
                 }
             }
             else
@@ -158,9 +159,13 @@ namespace JuegoDeMiedo
             }
 
             playerCamera.transform.localPosition = new Vector3(0f, currentEyeHeight + bob, 0f) + Shake();
-            playerCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            playerCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, Sobresalto.Roll);
             ApplyBlend();
         }
+
+        /// <summary>El campo de visión de la historia (70 normal); los sustos lo mueven un poco por encima.</summary>
+        public float Fov { get; set; } = 70f;
+        void LateUpdate() => playerCamera.fieldOfView = Mathf.Clamp(Fov + Sobresalto.Zoom, 12f, 110f);
 
         void StartBlend(float seconds)
         {
@@ -197,7 +202,7 @@ namespace JuegoDeMiedo
         Vector3 Shake()
         {
             if (shakeAmount <= 0.0001f) return Vector3.zero;
-            shakeAmount = Mathf.MoveTowards(shakeAmount, 0f, Time.deltaTime * 0.15f);
+            shakeAmount = Mathf.MoveTowards(shakeAmount, 0f, Time.deltaTime * (0.1f + shakeAmount * 1.6f));
             return Random.insideUnitSphere * shakeAmount;
         }
 
@@ -227,7 +232,7 @@ namespace JuegoDeMiedo
             Transform head = CurrentBed.headPoint;
             playerCamera.transform.SetPositionAndRotation(
                 head.position + Shake(),
-                head.rotation * Quaternion.Euler(lyingPitch, lyingYaw, 0f));
+                head.rotation * Quaternion.Euler(lyingPitch, lyingYaw, 0f) * Quaternion.Euler(0f, 0f, Sobresalto.Roll));
         }
 
         public void LieDown(Bed bed, bool silent = false)
@@ -334,7 +339,7 @@ namespace JuegoDeMiedo
                 float k = Mathf.SmoothStep(0, 1, t / seconds);
                 transform.rotation = Quaternion.Euler(0, Mathf.LerpAngle(startYaw, targetYaw, k), 0);
                 pitch = Mathf.Lerp(startPitch, targetPitch, k);
-                playerCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+                playerCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, Sobresalto.Roll);
                 yield return null;
             }
             transform.rotation = Quaternion.Euler(0, targetYaw, 0);

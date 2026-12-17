@@ -268,6 +268,7 @@ namespace JuegoDeMiedo
             "Idea del guardia y el paquete de Mercado Libre\n<b>Tiago</b>\n\n" +
             "Voces\n<b>a grabar por el equipo</b>\n\n" +
             "Código\n<b>Claude</b>\n\n" +
-            "<color=#888>Los personajes todavía son muñecos de prueba. Sonidos y música provisorios, generados por código.</color>";
+            "<color=#888>Los personajes todavía son muñecos de prueba. Las voces son provisorias.</color>\n\n" +
+            "<size=22><color=#888>Sonidos: Sonniss GameAudioGDC, VSCO 2 Community Edition y LibriVox. Modelos y texturas: Poly Haven, ambientCG y MakeHuman.\nVideos: Wikimedia Commons (Moomin1, Three orange kittens, Howling Husky Dog, Drilling a gear wheel, Red fox, Black cat, Préparation des brochettes). Todos CC0.</color></size>";
     }
 }

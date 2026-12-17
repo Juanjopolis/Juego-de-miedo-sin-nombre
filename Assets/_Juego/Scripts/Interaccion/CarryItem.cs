@@ -20,6 +20,8 @@ namespace JuegoDeMiedo
 
         public CarrySpot PlacedAt { get; set; }
         public bool Locked { get; set; }
+        /// <summary>Dónde queda (o va a quedar, si todavía está viajando).</summary>
+        public Vector3 RestPosition => glide < 1f ? toPos : transform.position;
 
         Vector3 worldScale;
         float restUntil;
