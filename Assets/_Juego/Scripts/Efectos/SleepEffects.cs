@@ -51,7 +51,7 @@ namespace JuegoDeMiedo
             dof.gaussianMaxRadius.Override(1.5f);
             dof.highQualitySampling.Override(true);
             var vig = profile.Add<Vignette>(true);
-            vig.intensity.Override(0.55f);
+            vig.intensity.Override(0.44f);
             vig.smoothness.Override(0.6f);
             volume.sharedProfile = profile;
             volume.weight = 0f;

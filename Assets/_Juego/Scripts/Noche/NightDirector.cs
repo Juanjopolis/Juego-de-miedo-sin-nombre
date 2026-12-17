@@ -1259,12 +1259,13 @@ namespace JuegoDeMiedo
             // El pis
             float walked = 0f;
             Vector3 last = P.transform.position;
-            yield return Until(() =>
+            // Con cartel: si uno se queda quieto, o se fue al baño, igual sabe cómo seguir. El pis está en la pieza, no vale pisarlo en otro lado
+            yield return UntilHint(() =>
             {
-                walked += Vector3.Distance(last, P.transform.position);
+                if (InRoom) walked += Vector3.Distance(last, P.transform.position);
                 last = P.transform.position;
-                return refs.peeZone.PlayerInside || walked > 1.5f || P.IsLying;
-            });
+                return refs.peeZone.PlayerInside || (InRoom && walked > 1.5f) || P.IsLying;
+            }, "Cerrá la cortina y acostate.", 15f, 30f, WayToBed);
             if (!P.IsLying)
             {
                 Sfx("pis", P.transform.position, 0.6f);

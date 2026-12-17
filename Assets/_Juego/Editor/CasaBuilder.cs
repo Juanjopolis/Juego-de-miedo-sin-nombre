@@ -538,6 +538,7 @@ namespace JuegoDeMiedo.EditorTools
             color.postExposure.Override(1.1f);
             color.contrast.Override(12f);
             color.saturation.Override(-25f);
+            profile.Add<LiftGammaGain>(false).gamma.Override(new Vector4(1f, 1f, 1f, 0.2f)); // aclara las sombras: de noche se tiene que ver algo
             var vignette = profile.Add<Vignette>(true);
             vignette.intensity.Override(0.32f);
             vignette.smoothness.Override(0.45f);
@@ -570,6 +571,7 @@ namespace JuegoDeMiedo.EditorTools
             volume.isGlobal = true;
             volume.sharedProfile = profile;
             go.AddComponent<LightBounceGuard>();
+            go.AddComponent<Brightness>();
         }
 
         // ---------- Estructura (pisos, paredes, techos) ----------

@@ -4,7 +4,7 @@ namespace JuegoDeMiedo
 {
     /// <summary>
     /// Opciones del jugador (volumen, mouse, subtítulos). Se guardan solas en la PC.
-    /// No hay opciones gráficas: el juego se ajusta una vez para la PC de Joaquín.
+    /// Salvo el brillo, no hay opciones gráficas: el juego se ajusta una vez para la PC de Joaquín.
     /// </summary>
     public static class GameSettings
     {
@@ -20,6 +20,9 @@ namespace JuegoDeMiedo
 
         /// <summary>0 chico, 1 mediano, 2 grande.</summary>
         public static int SubtitleSize { get => PlayerPrefs.GetInt("subs_size", 1); set { PlayerPrefs.SetInt("subs_size", value); PlayerPrefs.Save(); } }
+
+        /// <summary>Brillo: 0 oscuro, 0.5 normal, 1 claro.</summary>
+        public static float Brightness { get => Get("brillo", 0.5f); set => Set("brillo", value); }
 
         public static bool ShowObjectives { get => PlayerPrefs.GetInt("show_objectives", 1) == 1; set { PlayerPrefs.SetInt("show_objectives", value ? 1 : 0); PlayerPrefs.Save(); } }
 
