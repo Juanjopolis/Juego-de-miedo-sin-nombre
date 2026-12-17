@@ -1698,8 +1698,9 @@ namespace JuegoDeMiedo
             // Luz de día nublado en toda la casa (la escena se vuelve a cargar al salir al menú)
             RenderSettings.ambientLight = new Color(0.55f, 0.56f, 0.58f);
             RenderSettings.fog = false;
+            P.playerCamera.clearFlags = CameraClearFlags.SolidColor; // de día no va el cielo de noche
             P.playerCamera.backgroundColor = new Color(0.62f, 0.68f, 0.75f);
-            foreach (var l in FindObjectsByType<Light>())
+            foreach (var l in FindObjectsByType<Light>(FindObjectsInactive.Include)) // también las del otro piso, que pueden estar apagadas
                 if (l.name.StartsWith("Relleno_")) { l.color = new Color(1f, 0.95f, 0.87f); l.intensity *= 1.8f; }
             refs.clock.JumpTo(7, 40);
             P.InputLocked = false;

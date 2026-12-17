@@ -120,6 +120,7 @@ namespace JuegoDeMiedo.EditorTools
             BuildVolume();
             systems.AddComponent<NightDirector>().refs = refs;
             HideFromBounce();
+            TinyThingsCastNoShadow(); // después: la anterior mira quién no hace sombra
 
             EditorSceneManager.SaveScene(scene, CasaPath);
         }
@@ -1169,7 +1170,7 @@ namespace JuegoDeMiedo.EditorTools
             var bulb = HangingLamp(g, 2.5f, 2.5f, CH, 0.55f);
             var l = PointLight("Luz_Cocina", new Vector3(2.5f, CH - 0.3f, 2.5f), new Color(1f, 0.95f, 0.85f), 3.5f, 8f, true, g);
             r.kitchenSwitch = Switch("Llave_Cocina", new Vector3(2.4f, 1.3f, 5f - T / 2 - 0.02f), "la cocina", new[] { l }, new[] { bulb });
-            FillLight("Relleno_Cocina", new Vector3(2.5f, 2.5f, 3.2f), new Color(0.5f, 0.55f, 0.75f), 0.6f, 6f, g);
+            FillLight("Relleno_Cocina", new Vector3(2.5f, 2.5f, 3.2f), new Color(0.5f, 0.55f, 0.75f), 1.05f, 6f, g);
             r.kitchenBehindPoint = Point("Mama_Atras", Vector3.zero, 0, g);
         }
 
@@ -1192,7 +1193,7 @@ namespace JuegoDeMiedo.EditorTools
             var dbulb = HangingLamp(d, 7.5f, 2.5f, CH, 0.72f);
             var dl = PointLight("Luz_Comedor", new Vector3(7.5f, CH - 0.3f, 2.5f), new Color(1f, 0.88f, 0.7f), 4.2f, 9f, true, d);
             r.diningSwitch = Switch("Llave_Comedor", new Vector3(9.8f, 1.3f, 5f - T / 2 - 0.02f), "el comedor", new[] { dl }, new[] { dbulb });
-            FillLight("Relleno_Comedor", new Vector3(8.1f, 2.5f, 2.9f), new Color(0.55f, 0.6f, 0.8f), 0.95f, 6f, d);
+            FillLight("Relleno_Comedor", new Vector3(8.1f, 2.5f, 2.9f), new Color(0.55f, 0.6f, 0.8f), 1.35f, 6f, d);
 
             var lv = Group("Living");
             FurnishLiving(lv);
@@ -1236,7 +1237,7 @@ namespace JuegoDeMiedo.EditorTools
             var lampLight = PointLight("Luz_Velador_Living", new Vector3(9.72f, 1.2f, 7.95f), new Color(1f, 0.72f, 0.45f), 1.5f, 5f, true, lv);
             r.livingSwitch = Switch("Llave_Living", new Vector3(6.5f, 1.3f, 11f - T / 2 - 0.02f), "el living", new[] { ll, lampLight, entryLight }, new[] { lbulb, tableLamp, entryBulb });
             FillLight("Relleno_Living", new Vector3(4f, 2.5f, 8.2f), new Color(0.55f, 0.6f, 0.82f), 1.3f, 9f, lv);
-            FillLight("Relleno_Recibidor", new Vector3(8.6f, 2.5f, 8.2f), new Color(0.55f, 0.6f, 0.82f), 0.55f, 6f, lv);
+            FillLight("Relleno_Recibidor", new Vector3(8.6f, 2.5f, 8.2f), new Color(0.55f, 0.6f, 0.82f), 0.85f, 6f, lv);
         }
 
         // ---------- Afuera, clima ----------
@@ -1340,6 +1341,7 @@ namespace JuegoDeMiedo.EditorTools
             w.rainPoints = points;
             w.crickets = crickets;
             r.weather = w;
+            BuildSky(r);
         }
 
         // ---------- Personajes (bloques grises) ----------
@@ -1502,7 +1504,7 @@ namespace JuegoDeMiedo.EditorTools
             var cam = camGo.AddComponent<Camera>();
             cam.nearClipPlane = 0.03f;
             cam.fieldOfView = 70f;
-            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.clearFlags = CameraClearFlags.Skybox;
             cam.backgroundColor = new Color(0.05f, 0.065f, 0.11f);
             var camData = camGo.GetComponent<UniversalAdditionalCameraData>();
             if (camData == null) camData = camGo.AddComponent<UniversalAdditionalCameraData>();

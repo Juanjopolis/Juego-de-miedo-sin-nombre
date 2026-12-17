@@ -16,6 +16,7 @@ namespace JuegoDeMiedo
         [Tooltip("Lugares de donde sale la lluvia (ventanas).")]
         public Transform[] rainPoints;
         public GameObject crickets;
+        public Sky sky;
 
         public bool Storm { get; private set; }
         public event System.Action Flash;
@@ -58,6 +59,7 @@ namespace JuegoDeMiedo
                 var c = crickets.GetComponent<CategorizedSource>();
                 if (c != null) { if (instant) c.baseVolume = on ? 0f : 1f; else c.FadeTo(on ? 0f : 1f, 4f); }
             }
+            if (sky != null) sky.SetStorm(on);
             if (moon != null) moon.intensity = on ? moonBase * 0.35f : moonBase;
         }
 
@@ -65,6 +67,7 @@ namespace JuegoDeMiedo
         public void Calm(float seconds)
         {
             autoLightning = false;
+            if (sky != null) sky.CalmRain();
             if (rainSources == null) return;
             foreach (var r in rainSources) r.FadeTo(0.12f, seconds);
         }
@@ -82,6 +85,7 @@ namespace JuegoDeMiedo
         public IEnumerator Strike(bool doubleFlash, float thunderDelay = -1f)
         {
             Flash?.Invoke();
+            if (sky != null) sky.Flash();
             if (lightning != null)
             {
                 lightning.enabled = true;

@@ -246,6 +246,19 @@ namespace JuegoDeMiedo
             yield return new WaitForSeconds(6f);
             foreach (var sw in FindObjectsByType<LightSwitch>(FindObjectsInactive.Exclude)) { sw.usable = true; sw.SetOn(true); }
             P.InputLocked = true;
+            // "-sin sombras|chicos|gi|ssr": para saber qué es lo que más pesa
+            var args = Environment.GetCommandLineArgs();
+            int wi = Array.IndexOf(args, "-sin");
+            string without = wi >= 0 ? args[wi + 1] : "";
+            if (without == "sombras") foreach (var l in FindObjectsByType<Light>()) l.shadows = LightShadows.None;
+            if (without == "luna") foreach (var l in FindObjectsByType<Light>()) if (l.type == LightType.Directional) l.shadows = LightShadows.None;
+            if (without == "chicos") foreach (var r in FindObjectsByType<MeshRenderer>()) if (r.bounds.size.magnitude < 0.35f) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            foreach (var v in FindObjectsByType<UnityEngine.Rendering.Volume>())
+            {
+                if (without == "gi" && v.profile.TryGet(out UnityEngine.Rendering.Universal.SurfaceCacheGIVolumeOverride g)) { v.GetComponent<LightBounceGuard>().enabled = false; g.enabled.value = false; }
+                if (without == "ssr" && v.profile.TryGet(out UnityEngine.Rendering.Universal.ScreenSpaceReflectionVolumeSettings s)) s.active = false;
+            }
+            Log($"Sin: {without}. Objetos: {FindObjectsByType<MeshRenderer>().Length}, luces con sombra: {Array.FindAll(FindObjectsByType<Light>(), l => l.isActiveAndEnabled && l.shadows != LightShadows.None).Length}");
             var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32);
             var pix = new Texture2D(1, 1, TextureFormat.RGB24, false);
             var cam = Camera.main;

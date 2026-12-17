@@ -130,6 +130,19 @@ namespace JuegoDeMiedo
             foreach (var s in Lit) yield return Shot(cam, s.name, s.pos, s.euler);
             // Lo que se mueve, en pleno movimiento
             IEnumerator At(string name, Vector3 eye, Vector3 look) { yield return Shot(cam, name, eye, Quaternion.LookRotation(look - eye).eulerAngles); }
+            if (only.IsMatch("y_tormenta"))
+            {
+                refs.weather.SetStorm(true, true);
+                yield return new WaitForSeconds(3f);
+                only = new Regex("y_");
+                yield return At("y_lluvia_luis", new Vector3(1.3f, 4.6f, 2.5f), new Vector3(-2f, 4.5f, 2.4f));
+                yield return At("y_lluvia_cocina", new Vector3(1.6f, 1.6f, 2.7f), new Vector3(-2f, 1.7f, 2.7f));
+                yield return At("y_lluvia_puerta", new Vector3(7.5f, 1.6f, 11.4f), new Vector3(5f, 2.2f, 20f));
+                refs.weather.sky.Flash();
+                refs.weather.lightning.enabled = true;
+                cam.transform.SetPositionAndRotation(new Vector3(1.3f, 4.6f, 2.5f), Quaternion.LookRotation(new Vector3(-3.3f, 0.5f, -0.1f)));
+                yield return Shot(cam, "y_rayo", cam.transform.position, cam.transform.eulerAngles, 3);
+            }
             if (only.IsMatch("x_gestos"))
             {
                 only = new Regex("x_");
@@ -165,17 +178,17 @@ namespace JuegoDeMiedo
             Application.Quit();
         }
 
-        IEnumerator Shot(Camera cam, string name, Vector3 pos, Vector3 euler)
+        IEnumerator Shot(Camera cam, string name, Vector3 pos, Vector3 euler, int frames = 45)
         {
             if (!only.IsMatch(name)) yield break;
             cam.transform.SetPositionAndRotation(pos, Quaternion.Euler(euler));
             var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
             cam.targetTexture = rt;
             // La luz que rebota se va juntando cuadro a cuadro
-            for (int i = 0; i < 45; i++)
+            for (int i = 0; i < frames; i++)
             {
                 yield return null;
-                if (i > 40) foreach (var m in FindObjectsByType<MirrorView>()) m.RenderNow();
+                if (i > frames - 5) foreach (var m in FindObjectsByType<MirrorView>()) m.RenderNow();
                 cam.Render();
             }
             RenderTexture.active = rt;

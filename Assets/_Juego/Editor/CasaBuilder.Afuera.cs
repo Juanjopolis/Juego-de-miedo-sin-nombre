@@ -100,7 +100,7 @@ namespace JuegoDeMiedo.EditorTools
         static void BuildNeighbourhood(Transform o)
         {
             // Vereda, cordón y calle del lado de la entrada
-            var asphalt = MakeMat("Asfalto", new Color(0.055f, 0.055f, 0.06f), 0.3f);
+            var asphalt = MakeMat("Asfalto", new Color(0.1f, 0.1f, 0.105f), 0.45f);
             Block("Vereda", o, new Vector3(-30, -0.14f, 16), new Vector3(40, -0.06f, 17.8f), m.Stone, false);
             Block("Cordon", o, new Vector3(-30, -0.2f, 17.8f), new Vector3(40, -0.05f, 17.95f), m.Stone, false);
             Block("Calle", o, new Vector3(-30, -0.2f, 17.95f), new Vector3(40, -0.11f, 24.5f), asphalt, false);
@@ -108,20 +108,26 @@ namespace JuegoDeMiedo.EditorTools
             Block("Vereda", o, new Vector3(-30, -0.14f, 24.65f), new Vector3(40, -0.06f, 26.4f), m.Stone, false);
 
             // Farol de la calle: luz naranja para abajo, que no entra en la casa
-            Shape("Farol_Poste", o, new Vector3(3.2f, -0.1f, 17.3f), Formas.Lathe(new(0.001f, 0f), new(0.12f, 0f), new(0.11f, 0.3f), new(0.06f, 0.4f), new(0.045f, 4.9f), new(0.001f, 4.92f)), m.Plastic);
-            Shape("Farol_Brazo", o, new Vector3(3.2f, 4.75f, 17.3f), Formas.Tube(0.03f, new(0, 0, 0), new(0, 0.28f, 0.2f), new(0, 0.34f, 0.7f), new(0, 0.3f, 1.1f)), m.Plastic);
-            Shape("Farol_Lampara", o, new Vector3(3.2f, 4.98f, 18.4f), Formas.Rounded(new Vector3(0.2f, 0.1f, 0.5f), 0.04f), m.Plastic);
-            Shape("Farol_Vidrio", o, new Vector3(3.2f, 4.93f, 18.4f), Formas.Rounded(new Vector3(0.15f, 0.05f, 0.4f), 0.02f), m.LampShade);
-            var lamp = new GameObject("Farol_Luz").AddComponent<Light>();
-            lamp.transform.SetParent(o, false);
-            lamp.transform.SetPositionAndRotation(new Vector3(3.2f, 4.85f, 18.4f), Quaternion.Euler(90, 0, 0));
-            lamp.type = LightType.Spot;
-            lamp.color = new Color(1f, 0.62f, 0.28f);
-            lamp.intensity = 70f;
-            lamp.range = 11f;
-            lamp.spotAngle = 112f;
-            lamp.innerSpotAngle = 50f;
-            lamp.shadows = LightShadows.None;
+            foreach (float fx in new[] { 3.2f, -14f, 20.5f })
+            {
+            Shape("Farol_Poste", o, new Vector3(fx, -0.1f, 17.3f), Formas.Lathe(new(0.001f, 0f), new(0.12f, 0f), new(0.11f, 0.3f), new(0.06f, 0.4f), new(0.045f, 4.9f), new(0.001f, 4.92f)), m.Plastic);
+            Shape("Farol_Brazo", o, new Vector3(fx, 4.75f, 17.3f), Formas.Tube(0.03f, new(0, 0, 0), new(0, 0.28f, 0.2f), new(0, 0.34f, 0.7f), new(0, 0.3f, 1.1f)), m.Plastic);
+            Shape("Farol_Lampara", o, new Vector3(fx, 4.98f, 18.4f), Formas.Rounded(new Vector3(0.2f, 0.1f, 0.5f), 0.04f), m.Plastic);
+            Shape("Farol_Vidrio", o, new Vector3(fx, 4.93f, 18.4f), Formas.Rounded(new Vector3(0.15f, 0.05f, 0.4f), 0.02f), m.LampShade);
+            }
+            foreach (float x in new[] { 3.2f, -14f, 20.5f })
+            {
+                var lamp = new GameObject("Farol_Luz").AddComponent<Light>();
+                lamp.transform.SetParent(o, false);
+                lamp.transform.SetPositionAndRotation(new Vector3(x, 4.85f, 18.4f), Quaternion.Euler(90, 0, 0));
+                lamp.type = LightType.Spot;
+                lamp.color = new Color(1f, 0.62f, 0.28f);
+                lamp.intensity = 190f;
+                lamp.range = 13f;
+                lamp.spotAngle = 112f;
+                lamp.innerSpotAngle = 50f;
+                lamp.shadows = LightShadows.None;
+            }
 
             // Cercos del terreno y arbustos al frente
             Fence(o, new Vector3(-9f, -0.12f, -9f), new Vector3(19f, -0.12f, -9f));
@@ -136,17 +142,18 @@ namespace JuegoDeMiedo.EditorTools
             }
             Shape("Buzon", o, new Vector3(8.55f, 0.75f, 15.5f), Formas.Rounded(new Vector3(0.28f, 0.2f, 0.1f), 0.015f), m.Plastic);
 
-            // Vecinos: enfrente y a los costados. Una sola ventana prendida, lejos
+            // Vecinos: enfrente y a los costados. Un par de ventanas prendidas, lejos
             var lit = MakeMat("Ventana_Vecino", new Color(0.25f, 0.18f, 0.1f), 0.3f);
             lit.EnableKeyword("_EMISSION");
             lit.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
             lit.SetColor("_EmissionColor", new Color(1f, 0.62f, 0.28f) * 0.55f);
             NeighbourHouse(o, new Vector3(1.5f, -0.1f, 30f), 180, 11f, 8f, null);
             NeighbourHouse(o, new Vector3(17f, -0.1f, 30.5f), 180, 10f, 8f, lit);
-            NeighbourHouse(o, new Vector3(-15f, -0.1f, 30f), 180, 12f, 8f, null);
+            NeighbourHouse(o, new Vector3(-15f, -0.1f, 30f), 180, 12f, 8f, lit);
             NeighbourHouse(o, new Vector3(-17f, -0.1f, 3f), 90, 12f, 8f, null);
             NeighbourHouse(o, new Vector3(27f, -0.1f, 4f), 270, 12f, 8f, null);
-            NeighbourHouse(o, new Vector3(6f, -0.1f, -19f), 0, 12f, 8f, null);
+            NeighbourHouse(o, new Vector3(6f, -0.1f, -19f), 0, 12f, 8f, lit);
+            StreetAtNight(o);
         }
     }
 }

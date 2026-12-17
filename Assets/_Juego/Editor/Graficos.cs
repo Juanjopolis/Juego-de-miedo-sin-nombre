@@ -28,6 +28,10 @@ namespace JuegoDeMiedo.EditorTools
             rp.FindProperty("m_AdditionalLightsShadowmapResolution").intValue = 4096;
             rp.FindProperty("m_AdditionalLightsShadowResolutionTierHigh").intValue = 1024;
             rp.FindProperty("m_AdditionalLightsShadowResolutionTierMedium").intValue = 512;
+            // Sombras: suavizado medio y hasta la vereda de enfrente (más lejos no se nota y cuesta caro)
+            rp.FindProperty("m_SoftShadowQuality").intValue = 2;
+            rp.FindProperty("m_ShadowDistance").floatValue = 28f;
+            rp.FindProperty("m_ShadowCascadeCount").intValue = 3;
             rp.ApplyModifiedPropertiesWithoutUndo();
 
             // La luz que rebota necesita leer las mallas de la placa y no anda con las mallas pegadas entre sí

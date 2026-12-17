@@ -671,7 +671,7 @@ namespace JuegoDeMiedo.EditorTools
         /// <summary>De noche entra luz por las ventanas y dibuja el marco en el piso: azul de luna atrás, naranja del farol adelante.</summary>
         static void WindowLights(Transform g)
         {
-            void W(string name, Vector3 from, Vector3 to, Color c, float power, float angle)
+            void W(string name, Vector3 from, Vector3 to, Color c, float power, float angle, Vector3 a, Vector3 b)
             {
                 var l = new GameObject("Relleno_Ventana_" + name).AddComponent<Light>();
                 l.transform.SetParent(g, false);
@@ -680,12 +680,13 @@ namespace JuegoDeMiedo.EditorTools
                 l.color = c; l.intensity = power; l.range = 12f;
                 l.spotAngle = angle; l.innerSpotAngle = angle * 0.8f;
                 l.shadows = LightShadows.Soft; l.shadowNearPlane = 0.3f;
+                l.cookie = WindowCookie(l, name, new[] { a, new Vector3(b.x, a.y, b.z), b, new Vector3(a.x, b.y, a.z) });
             }
             var moon = new Color(0.5f, 0.62f, 1f); var street = new Color(1f, 0.6f, 0.3f);
-            W("Living", new Vector3(3.4f, 3.7f, 14.6f), new Vector3(2.75f, 1.35f, 11f), street, 60f, 34f);
-            W("Comedor", new Vector3(8.6f, 4.2f, -3.2f), new Vector3(7.6f, 1.4f, 0f), moon, 55f, 34f);
-            W("Comedor_Este", new Vector3(13.2f, 4.0f, 1.2f), new Vector3(10f, 1.4f, 2.4f), moon, 40f, 36f);
-            W("Mama", new Vector3(6.4f, UP + 4f, -3.2f), new Vector3(7.3f, UP + 1.4f, 0f), moon, 45f, 32f);
+            W("Living", new Vector3(3.4f, 3.7f, 14.6f), new Vector3(2.75f, 1.35f, 11f), street, 60f, 34f, new Vector3(2f, 0.9f, 11.12f), new Vector3(3.6f, 2.1f, 11.12f));
+            W("Comedor", new Vector3(8.6f, 4.2f, -3.2f), new Vector3(7.6f, 1.4f, 0f), moon, 55f, 34f, new Vector3(6.8f, 0.9f, -0.12f), new Vector3(8.4f, 2.1f, -0.12f));
+            W("Comedor_Este", new Vector3(13.2f, 4.0f, 1.2f), new Vector3(10f, 1.4f, 2.4f), moon, 40f, 36f, new Vector3(10.12f, 0.9f, 1.5f), new Vector3(10.12f, 2.1f, 3.3f));
+            W("Mama", new Vector3(6.4f, UP + 4f, -3.2f), new Vector3(7.3f, UP + 1.4f, 0f), moon, 45f, 32f, new Vector3(6.6f, UP + 0.9f, -0.12f), new Vector3(8f, UP + 2.1f, -0.12f));
         }
 
         // ---------- Escalera, pasillo ----------
