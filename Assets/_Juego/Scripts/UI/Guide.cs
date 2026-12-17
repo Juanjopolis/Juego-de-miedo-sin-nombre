@@ -56,12 +56,21 @@ namespace JuegoDeMiedo
             instance.group.blocksRaycasts = false;
             instance.group.alpha = 0f;
             instance.dot = UIKit.Rect("Punto", canvas.transform);
-            instance.dot.sizeDelta = new Vector2(54, 54);
-            instance.ring = instance.dot.gameObject.AddComponent<Image>();
+            instance.dot.sizeDelta = new Vector2(76, 76);
+            // Sombra oscura atrás, para que se vea también sobre cosas blancas
+            var shade = UIKit.Rect("Sombra", instance.dot);
+            shade.sizeDelta = new Vector2(112, 112);
+            var si = shade.gameObject.AddComponent<Image>();
+            si.sprite = Draw((x, y) => Mathf.Clamp01((1f - Mathf.Sqrt(x * x + y * y)) * 3.5f));
+            si.raycastTarget = false;
+            si.color = new Color(0f, 0f, 0f, 0.75f);
+            var ringRect = UIKit.Rect("Aro", instance.dot);
+            UIKit.Stretch(ringRect);
+            instance.ring = ringRect.gameObject.AddComponent<Image>();
             instance.ring.sprite = Circle(true);
             instance.ring.raycastTarget = false;
             var core = UIKit.Rect("Centro", instance.dot);
-            core.sizeDelta = new Vector2(12, 12);
+            core.sizeDelta = new Vector2(16, 16);
             var ci = core.gameObject.AddComponent<Image>();
             ci.sprite = Circle(false);
             ci.raycastTarget = false;
@@ -114,7 +123,7 @@ namespace JuegoDeMiedo
             Place(player.playerCamera);
             float beat = 0.5f + 0.5f * Mathf.Sin(Time.time * 4f);
             dot.localScale = Vector3.one * Mathf.Lerp(0.85f, 1.1f, beat);
-            ring.color = new Color(1f, 0.86f, 0.6f, Mathf.Lerp(0.35f, 0.85f, beat));
+            ring.color = new Color(1f, 0.86f, 0.6f, Mathf.Lerp(0.6f, 1f, beat));
         }
 
         void Show()
@@ -154,7 +163,7 @@ namespace JuegoDeMiedo
             arrow.gameObject.SetActive(outside);
             if (!outside) return;
             float a = Mathf.Atan2(p.y * size.y, p.x * size.x);
-            arrow.anchoredPosition = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 42f;
+            arrow.anchoredPosition = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 54f;
             arrow.localRotation = Quaternion.Euler(0, 0, a * Mathf.Rad2Deg - 90f);
         }
 

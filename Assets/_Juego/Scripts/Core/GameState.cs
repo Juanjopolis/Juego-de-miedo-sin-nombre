@@ -81,7 +81,20 @@ namespace JuegoDeMiedo
     {
         public const int SlotCount = 3;
 
-        static string PathFor(int slot) => Path.Combine(Application.persistentDataPath, $"partida_{slot + 1}.json");
+        static string PathFor(int slot) => Path.Combine(Folder, $"partida_{slot + 1}.json");
+
+        static string folder;
+        /// <summary>La carpeta de guardados ("-guardados carpeta" la cambia, para probar sin tocar las partidas de verdad).</summary>
+        public static string Folder
+        {
+            get
+            {
+                if (folder != null) return folder;
+                var args = Environment.GetCommandLineArgs();
+                int i = Array.IndexOf(args, "-guardados");
+                return folder = i >= 0 && i + 1 < args.Length ? args[i + 1] : Application.persistentDataPath;
+            }
+        }
 
         static string BackupFor(int slot) => PathFor(slot) + ".bak";
 

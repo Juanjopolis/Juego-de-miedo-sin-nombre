@@ -91,10 +91,13 @@ namespace JuegoDeMiedo
                 what.rectTransform.sizeDelta = new Vector2(1100, 220);
                 what.rectTransform.anchoredPosition = new Vector2(0, -330);
             }
-            var keys = UIKit.Label(page.transform, "<b>Teclas</b>\n\nWASD   caminar\nShift   caminar más rápido\nMouse   mirar\nE   usar lo que mirás\nTab   sacar o guardar el celular\nF   linterna\nQ   a dónde ir\nEspacio   cerrar los ojos", 24, TextAnchor.MiddleLeft, UIKit.DimText);
+            var keys = UIKit.Label(page.transform, "<b>Teclas</b>\n\ncaminar\ncaminar más rápido\nmirar\nusar lo que mirás\nsacar o guardar el celular\nlinterna\na dónde ir\ncerrar los ojos", 24, TextAnchor.MiddleLeft, UIKit.DimText);
             keys.supportRichText = true;
             keys.rectTransform.sizeDelta = new Vector2(420, 440);
-            keys.rectTransform.anchoredPosition = new Vector2(600, -20);
+            keys.rectTransform.anchoredPosition = new Vector2(690, -20);
+            var names = UIKit.Label(page.transform, "\n\nWASD\nShift\nMouse\nE\nTab\nF\nQ\nEspacio", 24, TextAnchor.MiddleRight, UIKit.TextColor);
+            names.rectTransform.sizeDelta = new Vector2(140, 440);
+            names.rectTransform.anchoredPosition = new Vector2(390, -20);
 
             var col = UIKit.Column("Botones", page.transform, new Vector2(480, 400), new Vector2(0, -40));
             UIKit.Button(col, "Continuar", Resume);
