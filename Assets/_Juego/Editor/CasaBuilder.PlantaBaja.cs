@@ -82,7 +82,7 @@ namespace JuegoDeMiedo.EditorTools
             foreach (var (hy, hh) in new[] { (1.02f, 0.4f), (1.5f, 0.24f) })
                 Shape("Manija", fridge, new Vector3(0.3f, hy, 0.345f), Formas.Tube(0.011f, new(0, -hh / 2, 0), new(0, -hh / 2 + 0.01f, 0.035f), new(0, -hh / 2 + 0.05f, 0.045f), new(0, hh / 2 - 0.05f, 0.045f), new(0, hh / 2 - 0.01f, 0.035f), new(0, hh / 2, 0)), chrome);
             Box("Zocalo", fridge, new Vector3(0, 0.04f, 0.0f), new Vector3(0.68f, 0.08f, 0.6f), m.Black, false);
-            foreach (var (mx, my, mw, mh, mat, rz) in new[] { (-0.12f, 1.1f, 0.1f, 0.14f, m.Socks, 4f), (0.05f, 1.16f, 0.07f, 0.07f, m.Orange, -8f), (-0.2f, 1.62f, 0.12f, 0.09f, m.Towel, -3f) })
+            foreach (var (mx, my, mw, mh, mat, rz) in new[] { (0.16f, 1.16f, 0.07f, 0.07f, m.Orange, -8f), (0.12f, 1.62f, 0.12f, 0.09f, m.Towel, -3f) })
             {
                 Box("Nota", fridge, new Vector3(mx, my, 0.3485f), new Vector3(mw, mh, 0.001f), mat, false, false).transform.localRotation = Quaternion.Euler(0, 0, rz);
                 Sphere("Iman", fridge, new Vector3(mx, my + mh * 0.38f, 0.351f), new Vector3(0.02f, 0.02f, 0.01f), m.Curtain);
@@ -226,9 +226,8 @@ namespace JuegoDeMiedo.EditorTools
             ModelosReales.Remove(mag, n => n.EndsWith("_closed"));
             var cup = ModelosReales.Place("tea_set_01", "1k", lv, new Vector3(1.36f + 0.153f, 0.392f, 8.36f - 0.048f), 0, Vector3.one);
             ModelosReales.Remove(cup, n => n != "tea_set_01_cup_small_01");
-            Block("Alfombra_Living", lv, new Vector3(0.75f, 0, 6.75f), new Vector3(2.75f, 0.009f, 9.25f), rug, false);
-            ModelosReales.Place("modern_arm_chair_01", "2k", lv, new Vector3(1.5f, 0, 10.3f), 190, Vector3.one * 0.92f);
-            Solid(lv, new Vector3(1.5f, 0.4f, 10.32f), new Vector3(0.72f, 0.8f, 0.78f));
+            ModelosReales.Place("modern_arm_chair_01", "2k", lv, new Vector3(1.72f, 0, 10.25f), 190, Vector3.one * 0.92f);
+            Solid(lv, new Vector3(1.72f, 0.4f, 10.27f), new Vector3(0.72f, 0.8f, 0.78f));
 
             // Biblioteca contra la escalera y cuadros
             const float sx = 6f - T;
@@ -246,19 +245,14 @@ namespace JuegoDeMiedo.EditorTools
             ModelosReales.Place("ceramic_vase_01", "1k", lv, new Vector3(sx - 0.19f, Y(0), 6.2f), 0, Vector3.one * 0.7f);
             Standing(lv, 1, new Vector3(sx - 0.2f, Y(1), 6.83f), 260, 0.9f);
             ModelosReales.Place("potted_plant_04", "1k", lv, new Vector3(sx - 0.19f, Y(0), 6.72f), 120, Vector3.one);
-            Picture(lv, 2, new Vector3(sx - 0.002f, 1.6f, 7.75f), 270, 0.9f);
-            Picture(lv, 3, new Vector3(sx - 0.002f, 1.62f, 8.5f), 270, 0.95f);
 
             // Cajonera del otro lado, con velador y foto
             ModelosReales.Place("vintage_wooden_drawer_01", "1k", lv, new Vector3(9.68f, 0, 8.3f), 270, new Vector3(0.66f, 0.75f, 0.6f));
             Solid(lv, new Vector3(9.68f, 0.41f, 8.3f), new Vector3(0.6f, 0.82f, 1.14f));
-            TableLamp(lv, new Vector3(9.72f, 0.818f, 7.95f), 1.1f);
             Standing(lv, 2, new Vector3(9.72f, 0.818f, 8.5f), 255, 0.9f);
             Picture(lv, 2, new Vector3(9.998f, 1.65f, 8.3f), 270, 1.1f);
             ModelosReales.Place("potted_plant_01", "1k", lv, new Vector3(0.42f, 0, 5.5f), 130, Vector3.one * 1.1f);
             Solid(lv, new Vector3(0.42f, 0.3f, 5.5f), new Vector3(0.5f, 0.6f, 0.5f));
-            ModelosReales.Place("potted_plant_02", "1k", lv, new Vector3(4.55f, 0, 10.6f), 20, Vector3.one);
-            Solid(lv, new Vector3(4.55f, 0.3f, 10.6f), new Vector3(0.46f, 0.6f, 0.46f));
 
             // Entrada: perchero con un abrigo, felpudo y mesita con las llaves
             var rack = Placed("Perchero_Entrada", lv, new Vector3(9.55f, 0, 10.55f), 0);
@@ -291,7 +285,7 @@ namespace JuegoDeMiedo.EditorTools
             Skirting(lv, false, 0f, 1f, 0, 5f + w0, 11f);
             Skirting(lv, false, 10f, -1f, 0, 5f + w0, 11f);
             Skirting(lv, true, 5f + w0, 1f, 0, 0f, 0.93f, 2.27f, 6f - T, 7.2f + T, 7.93f, 9.67f, 10f);
-            Skirting(lv, false, 6f - T, -1f, 0, 5f + w0, 9f);
+            Skirting(lv, false, 6f - T, -1f, 0, 5f + w0, 7.29f, 8.91f, 9f);
             Skirting(lv, false, 7.2f + T, 1f, 0, 5.4f, 9f);
         }
 

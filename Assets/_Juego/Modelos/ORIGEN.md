@@ -7,3 +7,6 @@ Todo es CC0 (dominio público): se puede usar gratis, modificar y publicar, sin 
 - `Modelos/Generados`: hechos por código en el editor, sin nada bajado: la mano de Luis (`Editor/ManoLuis.cs`), su cuerpo para el espejo (`Editor/CuerpoLuis.cs`), la cara de la ventana (`Editor/FiguraVentana.cs`) y los sanitarios, la campera del abuelo y la guitarra (`Editor/CasaBuilder.Muebles.cs` y `CasaBuilder.PlantaBaja.cs`, con `Editor/Escultura.cs`).
 
 Los archivos `*_mask_*.png` y `*_Mask.png` los arma `Editor/ModelosReales.cs` juntando brillo, metal y sombra en una sola imagen.
+
+- `Texturas/PolyHaven`: https://polyhaven.com/textures (CC0).
+- `Texturas/Propias`: dibujos hechos para este juego (empapelados, alfombras, posters, almanaque). Los genera `Herramientas/dibujos.ps1`.

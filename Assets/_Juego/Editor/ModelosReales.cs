@@ -94,6 +94,7 @@ namespace JuegoDeMiedo.EditorTools
         public static void Dress(Material mat, string asset, Color tint, float normalScale = 1f, float smoothScale = 1f)
         {
             string p = TexDir + "/" + asset + "/" + asset + "_";
+            if (!File.Exists(p + "Color.jpg")) p = p.Replace("AmbientCG", "PolyHaven");
             Fill(mat, LoadTex(p + "Color.jpg"), LoadTex(p + "NormalGL.jpg", true),
                 Mask(p + "Mask.png", null, p + "Roughness.jpg", p + "AmbientOcclusion.jpg"), tint, normalScale, smoothScale);
         }

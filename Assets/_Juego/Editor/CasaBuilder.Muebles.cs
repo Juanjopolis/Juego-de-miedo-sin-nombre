@@ -171,13 +171,15 @@ namespace JuegoDeMiedo.EditorTools
             Shape("Tirador", g, center + new Vector3(knobX, knobY, 0.018f), Formas.Rounded(new Vector3(h < 0.25f ? 0.1f : 0.012f, h < 0.25f ? 0.012f : 0.1f, 0.026f), 0.005f), chrome);
         }
 
-        static void TableLamp(Transform g, Vector3 pos, float scale)
+        static Renderer TableLamp(Transform g, Vector3 pos, float scale, bool lit = false)
         {
             var t = Group("Velador", g);
             t.position = pos;
             t.localScale = Vector3.one * scale;
             Shape("Base", t, Vector3.zero, Formas.Lathe(new(0.001f, 0f), new(0.075f, 0f), new(0.078f, 0.012f), new(0.05f, 0.022f), new(0.02f, 0.035f), new(0.015f, 0.08f), new(0.028f, 0.11f), new(0.03f, 0.14f), new(0.014f, 0.19f), new(0.012f, 0.26f), new(0.001f, 0.265f)), m.DarkWood);
-            Shape("Pantalla", t, Vector3.zero, Formas.Lathe(new(0.13f, 0.24f), new(0.132f, 0.245f), new(0.085f, 0.42f), new(0.083f, 0.425f)), curtainLight);
+            var shade = Shape("Pantalla", t, Vector3.zero, Formas.Lathe(new(0.13f, 0.24f), new(0.132f, 0.245f), new(0.085f, 0.42f), new(0.083f, 0.425f)), lit ? m.LampShade : curtainLight).GetComponent<Renderer>();
+            if (lit) shade.shadowCastingMode = ShadowCastingMode.Off;
+            return shade;
         }
 
         // =====================================================================
@@ -433,7 +435,8 @@ namespace JuegoDeMiedo.EditorTools
             momCurtain.isClosed = true;
             r.momCurtain = momCurtain;
 
-            Block("Alfombra_Mama", mom, new Vector3(7.8f, UP, 1.95f), new Vector3(8.5f, UP + 0.01f, 3.35f), rug, false);
+            FlatRug(mom, "Alfombra_Mama", 7.75f, 8.75f, 1.95f, 3.6f, UP);
+            DetailMom(mom);
             Picture(mom, 2, new Vector3(x0 + 0.002f, UP + 1.75f, 2.65f), 90, 1.0f);
             Plafon("Foco_Mama", mom, new Vector3(7.8f, UP + CH, 2.6f), out var off);
             off.sharedMaterial = m.White; // apagado: mamá duerme
@@ -476,7 +479,7 @@ namespace JuegoDeMiedo.EditorTools
             ModelosReales.Place("side_table_tall_01", "1k", g, new Vector3(0.28f, UP, 5.1f), 0, Vector3.one);
             ModelosReales.Place("potted_plant_04", "1k", g, new Vector3(0.28f, UP + 0.76f, 5.1f), 40, Vector3.one);
             Solid(g, new Vector3(0.28f, UP + 0.4f, 5.1f), new Vector3(0.38f, 0.8f, 0.38f));
-            Block("Camino_Pasillo", g, new Vector3(1.2f, UP, 4.42f), new Vector3(5.7f, UP + 0.008f, 5.04f), rug, false);
+            DetailHall(g);
         }
 
         static void StairRail(Transform g)

@@ -16,7 +16,7 @@ namespace JuegoDeMiedo
         {
             Save(hourHand, out hPos, out hRot);
             Save(minuteHand, out mPos, out mRot);
-            Save(secondHand, out sPos, out sRot);
+            if (secondHand != null) Save(secondHand, out sPos, out sRot);
         }
 
         void Save(Transform t, out Vector3 pos, out Quaternion rot)
@@ -32,7 +32,7 @@ namespace JuegoDeMiedo
             float min = c.TotalMinutes;
             Put(hourHand, hPos, hRot, min * 0.5f - hourStart);
             Put(minuteHand, mPos, mRot, min * 6f - minuteStart);
-            Put(secondHand, sPos, sRot, Mathf.Floor(Time.time) * 6f - secondStart);
+            if (secondHand != null) Put(secondHand, sPos, sRot, Mathf.Floor(Time.time) * 6f - secondStart);
         }
 
         void Put(Transform t, Vector3 pos, Quaternion rot, float degrees)

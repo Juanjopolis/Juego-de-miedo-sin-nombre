@@ -88,6 +88,7 @@ namespace JuegoDeMiedo.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             m = new Mats();
             FurnitureMats();
+            DetailMats();
             SetupLighting();
 
             world = new GameObject("Casa").transform;
@@ -96,6 +97,7 @@ namespace JuegoDeMiedo.EditorTools
 
             BuildStructure();
             BuildStairs();
+            BuildFinishes();
             BuildLuisRoom(refs);
             BuildUpstairs(refs);
             BuildKitchen(refs);
@@ -535,7 +537,7 @@ namespace JuegoDeMiedo.EditorTools
             var gi = profile.Add<SurfaceCacheGIVolumeOverride>(false);
             gi.ApplyPreset(SurfaceCacheGIVolumeOverride.PresetQuality.High);
             gi.enabled.Override(true);
-            gi.intensity.Override(1f);
+            gi.intensity.Override(1.5f);
             gi.volumeSize.Override(48f);
             gi.lightTransportRenderingLayerMask.Override(1u);
             var ssr = profile.Add<ScreenSpaceReflectionVolumeSettings>(false);
@@ -631,6 +633,7 @@ namespace JuegoDeMiedo.EditorTools
                 Block("Escalon_" + i, g, new Vector3(6, 0, zFar), new Vector3(7.2f, top, zNear), m.Wood, false);
             }
             StairRail(g);
+            DetailStairs(g);
         }
 
         // ---------- Pieza de Luis (x0-3.6, z0-4, planta alta) ----------
@@ -896,6 +899,8 @@ namespace JuegoDeMiedo.EditorTools
                 Box("Contramarco", g, new Vector3(2.775f, UP + 2.085f, zz), new Vector3(0.99f, 0.07f, 0.018f), m.Wood, false);
             }
 
+            DetailLuis(g);
+
             // Puerta de la pieza (bisagra del lado este, abre para adentro)
             r.luisDoor = MakeDoor("Puerta_Luis", new Vector3(3.2f, UP, 4.02f), 0.85f, -1f, 85f);
 
@@ -1073,6 +1078,7 @@ namespace JuegoDeMiedo.EditorTools
         {
             var g = Group("Cocina");
             FurnishKitchen(g);
+            DetailKitchen(g);
             r.sinkHook = Hook("Canilla", new Vector3(3.4f, 1.0f, 0.35f), new Vector3(0.7f, 0.4f, 0.5f), "Servir un vaso de agua", g);
 
             r.sinkStand = Point("Frente_A_La_Bacha", new Vector3(3.4f, 0, 0.95f), 180, g);
@@ -1128,7 +1134,7 @@ namespace JuegoDeMiedo.EditorTools
             var bulb = HangingLamp(g, 2.5f, 2.5f, CH, 0.55f);
             var l = PointLight("Luz_Cocina", new Vector3(2.5f, CH - 0.3f, 2.5f), new Color(1f, 0.95f, 0.85f), 3.5f, 8f, true, g);
             r.kitchenSwitch = Switch("Llave_Cocina", new Vector3(2.4f, 1.3f, 5f - T / 2 - 0.02f), "la cocina", new[] { l }, new[] { bulb });
-            FillLight("Relleno_Cocina", new Vector3(2.5f, 2.5f, 3.2f), new Color(0.5f, 0.55f, 0.75f), 0.45f, 6f, g);
+            FillLight("Relleno_Cocina", new Vector3(2.5f, 2.5f, 3.2f), new Color(0.5f, 0.55f, 0.75f), 0.6f, 6f, g);
             r.kitchenBehindPoint = Point("Mama_Atras", Vector3.zero, 0, g);
         }
 
@@ -1138,6 +1144,7 @@ namespace JuegoDeMiedo.EditorTools
         {
             var d = Group("Comedor");
             FurnishDining(d);
+            DetailDining(d);
             var plate = Shape("Plato", d, new Vector3(7.5f, 0.757f, 1.92f), PlateMesh(), loza);
             r.plateHook = Hook("Llevar_Plato", plate.transform.position, new Vector3(0.4f, 0.2f, 0.4f), "Llevar el plato a la cocina", plate.transform);
             var momPhone = Box("Celular_Mama", d, new Vector3(7.85f, 0.762f, 2.85f), new Vector3(0.075f, 0.01f, 0.15f), m.Phone, false, false);
@@ -1148,12 +1155,13 @@ namespace JuegoDeMiedo.EditorTools
             r.momDinnerSeat = Point("Asiento_Mama", new Vector3(7.5f, -0.33f, 3.74f), 180, d);
             r.momStand = Point("Mama_Se_Para", new Vector3(6.2f, 0, 4.0f), 270, d);
             var dbulb = HangingLamp(d, 7.5f, 2.5f, CH, 0.72f);
-            var dl = PointLight("Luz_Comedor", new Vector3(7.5f, CH - 0.3f, 2.5f), new Color(1f, 0.88f, 0.7f), 3f, 8f, true, d);
+            var dl = PointLight("Luz_Comedor", new Vector3(7.5f, CH - 0.3f, 2.5f), new Color(1f, 0.88f, 0.7f), 4.2f, 9f, true, d);
             r.diningSwitch = Switch("Llave_Comedor", new Vector3(9.8f, 1.3f, 5f - T / 2 - 0.02f), "el comedor", new[] { dl }, new[] { dbulb });
-            FillLight("Relleno_Comedor", new Vector3(8.1f, 2.5f, 2.9f), new Color(0.55f, 0.6f, 0.8f), 0.45f, 6f, d);
+            FillLight("Relleno_Comedor", new Vector3(8.1f, 2.5f, 2.9f), new Color(0.55f, 0.6f, 0.8f), 0.95f, 6f, d);
 
             var lv = Group("Living");
             FurnishLiving(lv);
+            var tableLamp = DetailLiving(lv);
             var tvScreen = Block("Tele_Pantalla", lv, new Vector3(0.099f, 0.8f, 7.22f), new Vector3(0.1025f, 1.65f, 8.78f), m.Black, false);
             r.tvScreen = tvScreen.GetComponent<Renderer>();
             var tvl = PointLight("Luz_Tele", new Vector3(0.9f, 1.2f, 8.0f), new Color(0.55f, 0.7f, 1f), 2.5f, 6f, true, lv);
@@ -1176,9 +1184,13 @@ namespace JuegoDeMiedo.EditorTools
             r.livingStairsPoint = Point("Pie_Escalera", new Vector3(6.6f, 0, 9.8f), 180, lv);
 
             var lbulb = HangingLamp(lv, 4f, 9.5f, CH, 0.62f);
-            var ll = PointLight("Luz_Living", new Vector3(4f, CH - 0.3f, 9.5f), new Color(1f, 0.9f, 0.75f), 4.5f, 11f, true, lv);
-            r.livingSwitch = Switch("Llave_Living", new Vector3(6.5f, 1.3f, 11f - T / 2 - 0.02f), "el living", new[] { ll }, new[] { lbulb });
-            FillLight("Relleno_Living", new Vector3(4f, 2.5f, 8.2f), new Color(0.55f, 0.6f, 0.82f), 0.9f, 9f, lv);
+            var ll = PointLight("Luz_Living", new Vector3(4f, CH - 0.3f, 9.5f), new Color(1f, 0.9f, 0.75f), 6f, 11f, true, lv);
+            Plafon("Foco_Entrada", lv, new Vector3(8.6f, CH, 9.4f), out var entryBulb);
+            var entryLight = PointLight("Luz_Recibidor", new Vector3(8.6f, CH - 0.3f, 9.4f), new Color(1f, 0.88f, 0.7f), 2.2f, 6f, true, lv);
+            var lampLight = PointLight("Luz_Velador_Living", new Vector3(9.72f, 1.2f, 7.95f), new Color(1f, 0.72f, 0.45f), 1.5f, 5f, true, lv);
+            r.livingSwitch = Switch("Llave_Living", new Vector3(6.5f, 1.3f, 11f - T / 2 - 0.02f), "el living", new[] { ll, lampLight, entryLight }, new[] { lbulb, tableLamp, entryBulb });
+            FillLight("Relleno_Living", new Vector3(4f, 2.5f, 8.2f), new Color(0.55f, 0.6f, 0.82f), 1.3f, 9f, lv);
+            FillLight("Relleno_Recibidor", new Vector3(8.6f, 2.5f, 8.2f), new Color(0.55f, 0.6f, 0.82f), 0.55f, 6f, lv);
         }
 
         // ---------- Afuera, clima ----------
@@ -1208,6 +1220,7 @@ namespace JuegoDeMiedo.EditorTools
                     return c + d.normalized * Mathf.Sqrt((float)r.NextDouble()) * 1.15f;
                 }, 0.17f), m.Leaves);
             BuildNeighbourhood(o);
+            DetailOutside(o);
 
             // "Alguien asomado a la ventana": media cabeza y los deditos contra el vidrio. Está justo donde después se ve la rama
             r.windowHangingFigure = FiguraVentana.Figure(o);
@@ -1379,7 +1392,10 @@ namespace JuegoDeMiedo.EditorTools
             var mirrorFill = FillLight("Relleno_Espejo", new Vector3(3.3f, UP + 1.9f, 2.62f), new Color(0.6f, 0.66f, 0.85f), 0.22f, 2.4f, g);
             mirrorFill.spotAngle = 120f;
             mirrorFill.transform.rotation = Quaternion.Euler(20, 270, 0);
-            var b = FillLight("Relleno_Pasillo", new Vector3(5f, UP + 2.4f, 4.7f), new Color(0.55f, 0.6f, 0.82f), 0.5f, 7f, g);
+            var b = FillLight("Relleno_Pasillo", new Vector3(5f, UP + 2.4f, 4.7f), new Color(0.55f, 0.6f, 0.82f), 0.8f, 7f, g);
+            FillLight("Relleno_Pasillo_Oeste", new Vector3(1.6f, UP + 2.4f, 4.7f), new Color(0.55f, 0.6f, 0.82f), 0.4f, 4.5f, g);
+            FillLight("Relleno_Pasillo_Este", new Vector3(8.4f, UP + 2.4f, 4.7f), new Color(0.55f, 0.6f, 0.82f), 0.4f, 4.5f, g);
+            WindowLights(g);
             var c = PointLight("Relleno_Escalera", new Vector3(6.6f, 2.5f, 7.5f), new Color(0.55f, 0.6f, 0.82f), 0.4f, 5f, false, g);
             r.fillLights = new[] { a, b, c };
         }
