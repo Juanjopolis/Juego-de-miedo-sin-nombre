@@ -117,6 +117,7 @@ namespace JuegoDeMiedo.EditorTools
             refs.sleep = systems.AddComponent<SleepEffects>();
             BuildVolume();
             systems.AddComponent<NightDirector>().refs = refs;
+            HideFromBounce();
 
             EditorSceneManager.SaveScene(scene, CasaPath);
         }
@@ -501,6 +502,16 @@ namespace JuegoDeMiedo.EditorTools
             Lightmapping.lightingSettings = settings;
         }
 
+        /// <summary>
+        /// La luz que rebota sale del centro de cada lámpara: el globo, las pantallas y los vidrios la taparían.
+        /// Se los pone en otra capa de dibujo para que los rayos los atraviesen.
+        /// </summary>
+        static void HideFromBounce()
+        {
+            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include))
+                if (r.shadowCastingMode == ShadowCastingMode.Off) r.renderingLayerMask = 2u;
+        }
+
         static void BuildVolume()
         {
             const string path = Root + "/Escenas/Casa_Volume.asset";
@@ -521,6 +532,14 @@ namespace JuegoDeMiedo.EditorTools
             var bloom = profile.Add<Bloom>(true);
             bloom.intensity.Override(0.35f);
             bloom.threshold.Override(0.9f);
+            var gi = profile.Add<SurfaceCacheGIVolumeOverride>(false);
+            gi.ApplyPreset(SurfaceCacheGIVolumeOverride.PresetQuality.High);
+            gi.enabled.Override(true);
+            gi.intensity.Override(1f);
+            gi.volumeSize.Override(48f);
+            gi.lightTransportRenderingLayerMask.Override(1u);
+            var ssr = profile.Add<ScreenSpaceReflectionVolumeSettings>(false);
+            ssr.mode.Override(ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly);
             profile.Add<ChromaticAberration>(true).intensity.Override(0.08f);
             // Desenfoque apagado (lo usa el sueño); está acá para que no se quite del .exe
             var dof = profile.Add<DepthOfField>(true);

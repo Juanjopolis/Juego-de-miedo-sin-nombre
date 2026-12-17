@@ -15,7 +15,7 @@ namespace JuegoDeMiedo
 
         Canvas canvas;
         bool leaving; // ya eligió una partida: los clics de más no hacen nada
-        GameObject mainPage, slotsPage, optionsPage, creditsPage, confirmPage;
+        GameObject mainPage, slotsPage, optionsPage, creditsPage, confirmPage, namePage;
 
         void Start()
         {
@@ -44,7 +44,7 @@ namespace JuegoDeMiedo
 
         void ShowOnly(GameObject page)
         {
-            foreach (var p in new[] { mainPage, slotsPage, optionsPage, creditsPage, confirmPage })
+            foreach (var p in new[] { mainPage, slotsPage, optionsPage, creditsPage, confirmPage, namePage })
                 if (p != null) p.SetActive(p == page);
         }
 
@@ -70,7 +70,8 @@ namespace JuegoDeMiedo
             {
                 var s = SaveSystem.Load(last);
                 var b = UIKit.Button(col, "Continuar", () => LoadSlot(last));
-                UIKit.ButtonText(b).text = "Continuar  <size=20><color=#999>" + GameState.CheckpointLabel(s.Checkpoint) + "</color></size>";
+                UIKit.ButtonText(b).text = "Continuar\n<size=20><color=#999>" + SaveSystem.NameOf(last, s) + "  ·  " + GameState.CheckpointLabel(s.Checkpoint) + "</color></size>";
+                ((RectTransform)b.transform).sizeDelta = new Vector2(480, 84);
                 UIKit.ButtonText(b).supportRichText = true;
             }
             UIKit.Button(col, "Nueva partida", () => OpenSlots(true));
@@ -90,7 +91,7 @@ namespace JuegoDeMiedo
             for (int i = 0; i < SaveSystem.SlotCount; i++)
             {
                 if (!SaveSystem.Exists(i)) continue;
-                var t = System.IO.File.GetLastWriteTime(System.IO.Path.Combine(Application.persistentDataPath, $"partida_{i + 1}.json"));
+                var t = SaveSystem.LastPlayed(i);
                 if (t > bestTime) { bestTime = t; best = i; }
             }
             return best;
@@ -104,29 +105,30 @@ namespace JuegoDeMiedo
             title.rectTransform.sizeDelta = new Vector2(1400, 80);
             title.rectTransform.anchoredPosition = new Vector2(0, 330);
 
-            var col = UIKit.Column("Lista", slotsPage.transform, new Vector2(900, 520), new Vector2(0, -20), 22);
+            var col = UIKit.Column("Lista", slotsPage.transform, new Vector2(1120, 520), new Vector2(0, -20), 22);
             for (int i = 0; i < SaveSystem.SlotCount; i++)
             {
                 int slot = i;
                 var data = SaveSystem.Load(slot);
+                string name = SaveSystem.NameOf(slot, data);
                 string label = data == null
                     ? $"Partida {slot + 1}  ·  <color=#888>vacía</color>"
-                    : $"Partida {slot + 1}  ·  {GameState.CheckpointLabel(data.Checkpoint)}\n<size=20><color=#999>guardada el {data.savedAt}</color></size>";
+                    : $"{name}  ·  {GameState.CheckpointLabel(data.Checkpoint)}\n<size=20><color=#999>guardada el {data.savedAt}</color></size>";
 
                 var row = UIKit.Rect("Slot" + slot, col);
-                row.sizeDelta = new Vector2(900, 110);
+                row.sizeDelta = new Vector2(1120, 110);
                 var btn = UIKit.Button(row, "", () =>
                 {
                     if (newGame)
                     {
-                        if (data != null) Confirm($"¿Empezar de nuevo en la Partida {slot + 1}? Se pierde lo guardado ahí.", () => StartNew(slot));
-                        else StartNew(slot);
+                        if (data != null) Confirm($"¿Empezar de nuevo en \"{name}\"? Se pierde lo guardado ahí.", () => AskName(slot, true));
+                        else AskName(slot, true);
                     }
                     else if (data != null) LoadSlot(slot);
                 }, 110, 32);
                 var brt = (RectTransform)btn.transform;
                 brt.anchorMin = new Vector2(0, 0);
-                brt.anchorMax = new Vector2(0.82f, 1);
+                brt.anchorMax = new Vector2(0.66f, 1);
                 brt.offsetMin = brt.offsetMax = Vector2.zero;
                 var t = UIKit.ButtonText(btn);
                 t.text = label;
@@ -135,13 +137,18 @@ namespace JuegoDeMiedo
 
                 if (data != null)
                 {
-                    var del = UIKit.Button(row, "Borrar", () => Confirm($"¿Borrar la Partida {slot + 1}?", () =>
+                    var ren = UIKit.Button(row, "Cambiar nombre", () => AskName(slot, false, newGame), 110, 24);
+                    var rrt = (RectTransform)ren.transform;
+                    rrt.anchorMin = new Vector2(0.675f, 0);
+                    rrt.anchorMax = new Vector2(0.86f, 1);
+                    rrt.offsetMin = rrt.offsetMax = Vector2.zero;
+                    var del = UIKit.Button(row, "Borrar", () => Confirm($"¿Borrar \"{name}\"? No se puede deshacer.", () =>
                     {
                         SaveSystem.Delete(slot);
                         OpenSlots(newGame);
                     }), 110, 24);
                     var drt = (RectTransform)del.transform;
-                    drt.anchorMin = new Vector2(0.84f, 0);
+                    drt.anchorMin = new Vector2(0.875f, 0);
                     drt.anchorMax = new Vector2(1f, 1);
                     drt.offsetMin = drt.offsetMax = Vector2.zero;
                 }
@@ -165,6 +172,34 @@ namespace JuegoDeMiedo
             if (previous != null) previous.SetActive(false);
         }
 
+        /// <summary>Pantalla para ponerle nombre a la partida (al empezarla, o después con "Cambiar nombre").</summary>
+        void AskName(int slot, bool starting, bool backToNewGame = true)
+        {
+            if (namePage != null) Destroy(namePage);
+            namePage = UIKit.Panel("Nombre", canvas.transform, new Color(0, 0, 0, 0.96f)).gameObject;
+            var title = UIKit.Label(namePage.transform, starting ? "¿Cómo se llama esta partida?" : "Nuevo nombre", 44);
+            title.rectTransform.sizeDelta = new Vector2(1200, 80);
+            title.rectTransform.anchoredPosition = new Vector2(0, 190);
+            var help = UIKit.Label(namePage.transform, starting ? "Escribí un nombre, o dejalo así y apretá Enter." : "Escribí y apretá Enter.", 26, TextAnchor.MiddleCenter, UIKit.DimText);
+            help.rectTransform.sizeDelta = new Vector2(1200, 50);
+            help.rectTransform.anchoredPosition = new Vector2(0, 130);
+            string current = starting ? "Partida " + (slot + 1) : SaveSystem.NameOf(slot, SaveSystem.Load(slot));
+            var box = NameBox.Create(namePage.transform, current, "Partida " + (slot + 1));
+            ((RectTransform)box.transform).anchoredPosition = new Vector2(0, 30);
+            box.Accepted = name =>
+            {
+                if (leaving) return;
+                if (starting) { StartNew(slot, name); return; }
+                SaveSystem.Rename(slot, name);
+                OpenSlots(backToNewGame);
+            };
+            box.Cancelled = () => { if (!leaving) OpenSlots(backToNewGame); };
+            var col = UIKit.Column("Botones", namePage.transform, new Vector2(480, 200), new Vector2(0, -160));
+            UIKit.Button(col, starting ? "Empezar" : "Guardar", box.Accept);
+            UIKit.Button(col, "Volver", () => box.Cancelled());
+            ShowOnly(namePage);
+        }
+
         void OpenOptions()
         {
             if (optionsPage != null) Destroy(optionsPage);
@@ -185,11 +220,12 @@ namespace JuegoDeMiedo
             ShowOnly(creditsPage);
         }
 
-        void StartNew(int slot)
+        void StartNew(int slot, string name)
         {
             if (leaving) return;
             leaving = true;
             GameState.Current = GameState.NewGame();
+            GameState.Current.nombre = name;
             GameState.CurrentSlot = slot;
             GameState.PendingLoad = false;
             SaveSystem.Save(slot, GameState.Current);

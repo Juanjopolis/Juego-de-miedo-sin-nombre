@@ -27,6 +27,7 @@ namespace JuegoDeMiedo
     [Serializable]
     public class GameState
     {
+        public string nombre;       // el que le puso el jugador ("" = "Partida 1")
         public int checkpoint;
         public string savedAt;      // fecha real en la que se guardó
         public float playSeconds;   // tiempo jugado
@@ -82,33 +83,88 @@ namespace JuegoDeMiedo
 
         static string PathFor(int slot) => Path.Combine(Application.persistentDataPath, $"partida_{slot + 1}.json");
 
-        public static bool Exists(int slot) => File.Exists(PathFor(slot));
+        static string BackupFor(int slot) => PathFor(slot) + ".bak";
 
-        public static GameState Load(int slot)
+        /// <summary>Hay una partida que se puede leer en ese lugar.</summary>
+        public static bool Exists(int slot) => Load(slot) != null;
+
+        /// <summary>El nombre que le puso el jugador, o "Partida 1".</summary>
+        public static string NameOf(int slot, GameState s) => s == null || string.IsNullOrWhiteSpace(s.nombre) ? "Partida " + (slot + 1) : s.nombre;
+
+        /// <summary>Lee la partida. Si el archivo quedó roto (un corte de luz), usa la copia anterior.</summary>
+        public static GameState Load(int slot) => Read(PathFor(slot)) ?? Read(BackupFor(slot));
+
+        static GameState Read(string path)
         {
             try
             {
-                if (!Exists(slot)) return null;
-                return JsonUtility.FromJson<GameState>(File.ReadAllText(PathFor(slot)));
+                if (!File.Exists(path)) return null;
+                string json = File.ReadAllText(path);
+                if (json.IndexOf('{') < 0) { Debug.LogWarning("[Guardado] Archivo vacío o roto: " + Path.GetFileName(path)); return null; }
+                var s = JsonUtility.FromJson<GameState>(json);
+                if (s != null) s.checkpoint = Mathf.Clamp(s.checkpoint, 0, (int)Checkpoint.CalmaFalsa);
+                return s;
             }
             catch (Exception e)
             {
-                Debug.LogWarning("[Guardado] No se pudo leer el slot " + (slot + 1) + ": " + e.Message);
+                Debug.LogWarning("[Guardado] No se pudo leer " + Path.GetFileName(path) + ": " + e.Message);
                 return null;
             }
+        }
+
+        public static DateTime LastPlayed(int slot)
+        {
+            string p = Read(PathFor(slot)) != null ? PathFor(slot) : BackupFor(slot);
+            return File.Exists(p) ? File.GetLastWriteTime(p) : DateTime.MinValue;
         }
 
         public static void Save(int slot, GameState state)
         {
             if (slot < 0 || state == null) return;
             state.savedAt = DateTime.Now.ToString("dd/MM/yyyy HH:mm");
-            File.WriteAllText(PathFor(slot), JsonUtility.ToJson(state, true));
-            Debug.Log($"[Guardado] Slot {slot + 1}: {GameState.CheckpointLabel(state.Checkpoint)}");
+            if (Write(slot, state)) Debug.Log($"[Guardado] Slot {slot + 1}: {GameState.CheckpointLabel(state.Checkpoint)}");
+        }
+
+        public static void Rename(int slot, string name)
+        {
+            var s = Load(slot);
+            if (s == null) return;
+            s.nombre = name;
+            Write(slot, s);
+        }
+
+        /// <summary>
+        /// Escribe primero en un archivo aparte y recién cuando está entero en el disco lo cambia por el bueno:
+        /// si se corta la luz en el medio, la partida anterior sigue estando.
+        /// </summary>
+        static bool Write(int slot, GameState state)
+        {
+            string path = PathFor(slot), temp = path + ".tmp";
+            try
+            {
+                byte[] data = System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(state, true));
+                using (var f = new FileStream(temp, FileMode.Create, FileAccess.Write))
+                {
+                    f.Write(data, 0, data.Length);
+                    f.Flush(true);
+                }
+                bool good = Read(path) != null; // una copia rota no pisa a la buena
+                if (good) File.Copy(path, BackupFor(slot), true);
+                if (File.Exists(path)) File.Delete(path);
+                File.Move(temp, path);
+                return true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[Guardado] No se pudo guardar el slot " + (slot + 1) + ": " + e.Message);
+                return false;
+            }
         }
 
         public static void Delete(int slot)
         {
-            if (Exists(slot)) File.Delete(PathFor(slot));
+            foreach (var p in new[] { PathFor(slot), BackupFor(slot), PathFor(slot) + ".tmp" })
+                if (File.Exists(p)) File.Delete(p);
         }
 
         /// <summary>Guarda la partida actual en su slot, en el punto indicado.</summary>
