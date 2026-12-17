@@ -9,6 +9,9 @@ namespace JuegoDeMiedo
         [Tooltip("Hacia dónde apuntaban las agujas en el modelo, en grados desde las 12.")]
         public float hourStart, minuteStart, secondStart;
 
+        [Tooltip("Centro de la esfera, si no es el centro del objeto.")]
+        public Vector3 center;
+
         Quaternion hRot, mRot, sRot;
         Vector3 hPos, mPos, sPos;
 
@@ -38,7 +41,7 @@ namespace JuegoDeMiedo
         void Put(Transform t, Vector3 pos, Quaternion rot, float degrees)
         {
             var q = Quaternion.Euler(0, 0, degrees);
-            t.SetPositionAndRotation(transform.TransformPoint(q * pos), transform.rotation * q * rot);
+            t.SetPositionAndRotation(transform.TransformPoint(center + q * (pos - center)), transform.rotation * q * rot);
         }
     }
 }

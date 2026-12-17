@@ -75,9 +75,13 @@ namespace JuegoDeMiedo
         public InteractableHook tvHook;
         public Renderer tvScreen;
         public Light tvLight;
+        public TvScreen tv;
         public Transform tvSpeaker;
         public Transform catOnSofaPoint;
         public InteractableHook sinkHook;
+        public Faucet sinkTap;
+        public Transform waterGlass;           // el vaso al lado de la bacha ("Agua" es su hijo)
+        public GameObject[] shelfBowls;
         public InteractableHook bowlShelfHook;
         public CarryItem bowl;
         public Transform bowlFallPoint;

@@ -128,6 +128,36 @@ namespace JuegoDeMiedo
             foreach (var s in FindObjectsByType<LightSwitch>()) s.SetOn(true);
             refs.lamp.SetOn(true);
             foreach (var s in Lit) yield return Shot(cam, s.name, s.pos, s.euler);
+            // Lo que se mueve, en pleno movimiento
+            IEnumerator At(string name, Vector3 eye, Vector3 look) { yield return Shot(cam, name, eye, Quaternion.LookRotation(look - eye).eulerAngles); }
+            if (only.IsMatch("x_gestos"))
+            {
+                only = new Regex("x_");
+                var k = refs.kitchenSwitch.transform.position;
+                yield return At("x_llave_on", k + new Vector3(0.25f, 0.1f, -0.4f), k);
+                refs.kitchenSwitch.SetOn(false); refs.livingSwitch.SetOn(false);
+                yield return At("x_llave_off", k + new Vector3(0.25f, 0.1f, -0.4f), k);
+                refs.kitchenSwitch.SetOn(true); refs.livingSwitch.SetOn(true);
+                refs.sinkTap.Run(true);
+                yield return At("x_canilla", new Vector3(3.15f, 1.4f, 0.95f), new Vector3(3.35f, 0.92f, 0.25f));
+                foreach (var d in FindObjectsByType<Door>()) if (d.thing == "la heladera") { d.closeWhenFar = 0f; d.SetOpen(true, false); }
+                yield return new WaitForSeconds(1.5f);
+                yield return At("x_heladera", new Vector3(2.0f, 1.5f, 3.7f), new Vector3(0.5f, 0.85f, 4.4f));
+                var h = refs.frontDoor.handles[0].position;
+                yield return At("x_picaporte", h + new Vector3(0.25f, 0.2f, -0.4f), h);
+                refs.tv.SetOn(true);
+                refs.livingSwitch.SetOn(false);
+                yield return At("x_tele", new Vector3(3.4f, 1.3f, 8.3f), new Vector3(0.1f, 1.15f, 8.0f));
+                yield return At("x_tele_living", new Vector3(5f, 1.6f, 9.8f), new Vector3(1f, 1.0f, 7.5f));
+                refs.livingSwitch.SetOn(true);
+                yield return At("x_reloj_pie", new Vector3(8.7f, 1.6f, 7.5f), new Vector3(7.4f, 1.5f, 7.35f));
+                yield return At("x_arbolito", new Vector3(1.9f, 1.5f, 8.9f), new Vector3(0.6f, 0.9f, 10.35f));
+                var l = refs.lamp.transform.position;
+                yield return At("x_lampara", l + new Vector3(0.45f, 0.45f, 0.55f), l + Vector3.up * 0.28f);
+                refs.luisDoor.locked = true; refs.luisDoor.SetAngleInstant(0f);
+                h = refs.luisDoor.handles[0].position;
+                yield return At("x_picaporte_luis", h + new Vector3(0.3f, 0.2f, -0.5f), h);
+            }
             foreach (var s in FindObjectsByType<LightSwitch>()) s.SetOn(false);
             refs.lamp.SetOn(false);
             foreach (var s in Dark) yield return Shot(cam, s.name, s.pos, s.euler);

@@ -150,17 +150,40 @@ namespace JuegoDeMiedo.EditorTools
             ModelosReales.Swap(go, n + "_glass", ModelosReales.Glass());
         }
 
-        static void Tap(Transform g, Vector3 pos, float height, float reach)
+        static Faucet Tap(Transform g, Vector3 pos, float height, float reach, float fall = 0.2f, bool usable = false)
         {
+            var knobs = new List<Transform>();
             var t = Group("Griferia", g);
             t.localPosition = pos;
             Shape("Base", t, Vector3.zero, Formas.Lathe(new(0.001f, 0f), new(0.026f, 0f), new(0.026f, 0.008f), new(0.016f, 0.018f), new(0.015f, 0.05f), new(0.001f, 0.051f)), chrome);
             Shape("Pico", t, Vector3.zero, Formas.Tube(0.0095f, new(0, 0.03f, 0), new(0, height * 0.7f, 0), new(0, height, reach * 0.3f), new(0, height * 0.97f, reach * 0.75f), new(0, height * 0.72f, reach)), chrome);
             foreach (float s in new[] { -1f, 1f })
             {
-                Shape("Llave", t, new Vector3(s * 0.075f, 0, 0), Formas.Lathe(new(0.001f, 0f), new(0.02f, 0f), new(0.012f, 0.012f), new(0.012f, 0.028f), new(0.022f, 0.034f), new(0.022f, 0.05f), new(0.001f, 0.054f)), chrome);
-                Sphere("Tapita", t, new Vector3(s * 0.075f, 0.054f, 0), new Vector3(0.016f, 0.005f, 0.016f), s < 0 ? m.Towel : m.Curtain);
+                var k = Group("Llave_Giro", t);
+                k.localPosition = new Vector3(s * 0.075f, 0, 0);
+                knobs.Add(k);
+                Shape("Cruz", k, new Vector3(0, 0.043f, 0), Formas.Rounded(new Vector3(0.062f, 0.01f, 0.011f), 0.004f), chrome);
+                Shape("Cruz", k, new Vector3(0, 0.043f, 0), Formas.Rounded(new Vector3(0.011f, 0.01f, 0.062f), 0.004f), chrome);
+                Shape("Llave", k, Vector3.zero, Formas.Lathe(new(0.001f, 0f), new(0.02f, 0f), new(0.012f, 0.012f), new(0.012f, 0.028f), new(0.022f, 0.034f), new(0.022f, 0.05f), new(0.001f, 0.054f)), chrome);
+                Sphere("Tapita", k, new Vector3(0, 0.054f, 0), new Vector3(0.016f, 0.005f, 0.016f), s < 0 ? m.Towel : m.Curtain);
             }
+            // El chorro: un hilo de agua que se afina al caer
+            var spout = Group("Boca", t);
+            spout.localPosition = new Vector3(0, height * 0.72f, reach);
+            var stream = Shape("Chorro", spout, Vector3.zero, Formas.Lathe(new(0.0035f, -fall), new(0.004f, -fall * 0.6f), new(0.0052f, -fall * 0.15f), new(0.0068f, 0f)), m.Glass);
+            stream.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            var f = t.gameObject.AddComponent<Faucet>();
+            f.knobs = knobs.ToArray();
+            f.stream = stream.transform;
+            f.usable = usable;
+            if (usable)
+            {
+                var col = t.gameObject.AddComponent<BoxCollider>();
+                col.isTrigger = true;
+                col.center = new Vector3(0, 0.07f, reach * 0.5f);
+                col.size = new Vector3(0.26f, 0.2f, reach + 0.1f);
+            }
+            return f;
         }
 
         /// <summary>Puerta o cajón de un mueble: un frente con su tirador. Mira hacia +Z local.</summary>
@@ -213,6 +236,13 @@ namespace JuegoDeMiedo.EditorTools
             Shape("Tapa", g, Vector3.zero, Save("Inodoro_Tapa", new Vector3(-0.21f, 0.38f, 0.16f), new Vector3(0.21f, 0.46f, 0.67f), 0.006f, p =>
                 Mathf.Min(Oval(p, new Vector3(0, 0.407f, 0.415f), 0.188f, 0.24f, 0.0095f, 0.008f), Oval(p, new Vector3(0, 0.431f, 0.413f), 0.185f, 0.236f, 0.011f, 0.01f))), bone);
             Shape("Boton", g, new Vector3(0, 0.792f, 0.1f), Cup(new(0.001f, 0.008f), new(0.02f, 0.007f), new(0.022f, 0.004f), new(0.027f, 0.003f), new(0.028f, 0f), new(0.001f, 0f)), chrome);
+            var flush = Group("Tirar_La_Cadena", g);
+            flush.localPosition = new Vector3(0, 0.78f, 0.1f);
+            var fc = flush.gameObject.AddComponent<BoxCollider>();
+            fc.isTrigger = true; fc.size = new Vector3(0.3f, 0.14f, 0.24f);
+            var sp = flush.gameObject.AddComponent<SoundProp>();
+            sp.prompt = "Tirar la cadena"; sp.clip = "cisterna"; sp.volume = 0.5f; sp.wait = 6f;
+            sp.part = g.Find("Boton"); sp.push = new Vector3(0, -0.006f, 0);
             Solid(g, new Vector3(0, 0.2f, 0.36f), new Vector3(0.36f, 0.44f, 0.58f));
             Solid(g, new Vector3(0, 0.6f, 0.1f), new Vector3(0.4f, 0.4f, 0.19f));
         }
@@ -241,7 +271,7 @@ namespace JuegoDeMiedo.EditorTools
                 float extra = 0.045f * Mathf.Exp(-p.y * 9f) + 0.03f * Mathf.Clamp01((p.y - 0.5f) * 4f);
                 return Oval(p, new Vector3(0, 0.36f, 0.16f), 0.075f + extra, 0.07f + extra, 0.37f, 0.01f);
             }), loza);
-            Tap(g, new Vector3(0, 0.868f, 0.07f), 0.13f, 0.13f);
+            Tap(g, new Vector3(0, 0.868f, 0.07f), 0.13f, 0.13f, 0.19f, true);
             Solid(g, new Vector3(0, 0.44f, 0.23f), new Vector3(0.54f, 0.88f, 0.46f));
         }
 

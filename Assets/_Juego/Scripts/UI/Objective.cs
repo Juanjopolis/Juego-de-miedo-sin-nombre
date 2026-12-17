@@ -49,6 +49,7 @@ namespace JuegoDeMiedo
             if (what == o.current) return;
             o.current = what;
             o.shownAt = Time.time;
+            Guide.Restart();
             if (what.Length > 0)
             {
                 o.text.text = "<color=#bfa98a>Qué hacer:</color>  " + what;

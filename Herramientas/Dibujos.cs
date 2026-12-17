@@ -301,9 +301,46 @@ public static class Dibujos
         Age(b, 0.4f, 0, 78); Save(b, "Cuadro_Flores");
     }
 
+    // ---------- La tele: cuatro cuadros de una película vieja de tango ----------
+    static void Film()
+    {
+        for (int f = 0; f < 4; f++)
+        {
+            int W = 960, H = 514; var rnd = new Random(60 + f); int ff = f;
+            var b = New(W, H, C(16, 16, 16), g =>
+            {
+                // Fondo: telón y foco de luz
+                for (int i = 0; i < 24; i++) { int v = 46 + (i % 2) * 22; using (var br = new LinearGradientBrush(new RectangleF(i * 40, 0, 41, H), C(v, v, v), C(v / 2, v / 2, v / 2), 0f)) g.FillRectangle(br, i * 40, 0, 41, 400); }
+                using (var path = new GraphicsPath()) { path.AddEllipse(120, -60, 720, 620); using (var br = new PathGradientBrush(path)) { br.CenterColor = C(255, 255, 255, 150); br.SurroundColors = new Color[] { C(255, 255, 255, 0) }; g.FillPath(br, path); } }
+                g.FillRectangle(B(C(58, 58, 58)), 0, 400, W, 120); g.FillEllipse(B(C(205, 205, 205, 200)), 190, 396, 590, 92);
+                // Músicos en sombra
+                foreach (float mx in new float[] { 90, 190, 770, 880 }) { g.FillEllipse(B(C(22, 22, 22)), mx - 20, 250, 40, 48); g.FillEllipse(B(C(22, 22, 22)), mx - 44, 296, 88, 150); }
+                g.FillRectangle(B(C(90, 90, 90)), 60, 336 + (ff % 2) * 4, 66, 34);
+                // La pareja
+                float sway = new float[] { -30, 6, 34, 2 }[ff], lean = new float[] { -7, 3, 10, -2 }[ff], step = new float[] { 46, 10, 54, 22 }[ff];
+                var st = g.Save(); g.TranslateTransform(480 + sway, 440); g.RotateTransform(lean);
+                var ink = C(12, 12, 12); var dress = C(112, 112, 112);
+                Action<Color, float, float, float, float, float> limb = (c, w, x0, y0, x1, y1) => { using (var pen = new Pen(c, w)) { pen.StartCap = LineCap.Round; pen.EndCap = LineCap.Round; g.DrawLine(pen, x0, y0, x1, y1); } };
+                limb(ink, 22, -26, -160, -36 - step * 0.5f, -80); limb(ink, 18, -36 - step * 0.5f, -80, -30 - step, 0); limb(ink, 22, -20, -160, 0, -78); limb(ink, 18, 0, -78, 6 - step * 0.2f, 0);
+                g.FillEllipse(B(ink), -62, -290, 66, 150); g.FillEllipse(B(ink), -44, -340, 42, 52); g.FillRectangle(B(ink), -52, -342, 58, 9); g.FillRectangle(B(ink), -42, -362, 38, 26); g.FillEllipse(B(C(190, 190, 190)), -22, -326, 20, 30);
+                g.FillEllipse(B(dress), 8, -276, 46, 110); g.FillPolygon(B(dress), new PointF[] { new PointF(12, -190), new PointF(52, -190), new PointF(86 + step * 0.7f, -50), new PointF(40, -34), new PointF(4, -56) });
+                limb(C(200, 200, 200), 11, 44, -60, 60 + step * 0.8f, 0); limb(C(200, 200, 200), 11, 24, -60, 22, 0);
+                g.FillEllipse(B(C(205, 205, 205)), 8, -318, 34, 44); g.FillEllipse(B(ink), 16, -326, 38, 40); g.FillEllipse(B(ink), 40, -312, 22, 22);
+                limb(ink, 15, -30, -262, 30, -214); limb(ink, 14, -30, -262, -96, -282 - ff * 6); limb(C(205, 205, 205), 10, 26, -256, -92, -284 - ff * 6); limb(C(205, 205, 205), 10, 34, -258, -34, -262);
+                g.Restore(st);
+                // Rayas, motas y viñeta
+                for (int i = 0; i < 5; i++) { float x = rnd.Next(W); using (var pen = new Pen(C(255, 255, 255, 60), 1.4f)) g.DrawLine(pen, x, 0, x + rnd.Next(-6, 6), H); }
+                for (int i = 0; i < 26; i++) g.FillEllipse(B(rnd.Next(2) == 0 ? C(0, 0, 0, 150) : C(255, 255, 255, 140)), rnd.Next(W), rnd.Next(H), rnd.Next(2, 8), rnd.Next(2, 6));
+                using (var path = new GraphicsPath()) { path.AddEllipse(-230, -190, W + 460, H + 380); using (var br = new PathGradientBrush(path)) { br.CenterColor = C(0, 0, 0, 0); br.SurroundColors = new Color[] { C(0, 0, 0, 255) }; br.FocusScales = new PointF(0.45f, 0.4f); g.FillPath(br, path); } }
+                for (int y = 0; y < H; y += 4) g.FillRectangle(B(C(0, 0, 0, 34)), 0, y, W, 2);
+            });
+            Save(b, "Tele_" + (f + 1));
+        }
+    }
+
     public static void Run(string outDir)
     {
-        dir = outDir; System.IO.Directory.CreateDirectory(dir);
+        dir = outDir; Film(); System.IO.Directory.CreateDirectory(dir);
         Wallpapers();
         Rug("Alfombra_Living", 1024, 1536, C(92, 30, 28), C(34, 42, 58), C(116, 42, 34), C(184, 148, 94), C(30, 22, 22), 51, true);
         Rug("Alfombra_Comedor", 1024, 1536, C(44, 54, 48), C(96, 44, 36), C(62, 74, 62), C(180, 150, 100), C(26, 24, 22), 52, true);

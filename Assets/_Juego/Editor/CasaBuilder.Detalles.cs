@@ -386,6 +386,13 @@ namespace JuegoDeMiedo.EditorTools
             float top = 0.896f;
             ModelosReales.Place("boombox", "1k", g, new Vector3(3.95f, top, 4.72f), 188, Vector3.one * 0.72f);
             ModelosReales.Place("jug_01", "1k", g, new Vector3(3.42f, top, 4.66f), 130, Vector3.one);
+            var radio = Group("Radio", g);
+            radio.position = new Vector3(3.95f, top + 0.17f, 4.72f);
+            var rc = radio.gameObject.AddComponent<BoxCollider>();
+            rc.isTrigger = true; rc.size = new Vector3(0.52f, 0.34f, 0.2f);
+            var dial = radio.gameObject.AddComponent<SoundProp>();
+            dial.prompt = "Prender la radio"; dial.clip = "estatica"; dial.volume = 0.3f; dial.wait = 5f; dial.needsPower = true;
+            dial.comment = "Pura estática. A esta hora no hay nada.";
             Bottles(g, new Vector3(3.6f, top, 4.82f), "bordeaux");
             Bottles(g, new Vector3(3.28f, top, 4.82f), "alsace");
 
@@ -411,10 +418,10 @@ namespace JuegoDeMiedo.EditorTools
 
             // Almanaque, dibujo y lista en la heladera
             Print(g, "Almanaque", new Vector3(5f - T / 2 - 0.006f, 1.95f, 3.06f), new Vector3(0, 270, 0), 0.3f, 0.43f, 0.02f);
-            Print(g, "Dibujo_Abuelo", new Vector3(0.42f + 0.3495f, 1.12f, 4.53f), new Vector3(0, 90, -2f), 0.3f, 0.213f, 0.012f);
+            Print(fridgeDoor, "Dibujo_Abuelo", new Vector3(0.42f + 0.3495f, 1.12f, 4.53f), new Vector3(0, 90, -2f), 0.3f, 0.213f, 0.012f);
             Print(g, "Lista_Super", new Vector3(0.42f + 0.3495f, 1.63f, 4.56f), new Vector3(0, 90, 3f), 0.12f, 0.168f, 0.01f);
             foreach (var (iy, iz, mat) in new[] { (1.215f, 4.53f, m.Orange), (1.705f, 4.56f, m.Curtain) })
-                Sphere("Iman", g, new Vector3(0.42f + 0.352f, iy, iz), new Vector3(0.01f, 0.022f, 0.022f), mat);
+                Sphere("Iman", g, new Vector3(0.42f + 0.352f, iy, iz), new Vector3(0.01f, 0.022f, 0.022f), mat).transform.SetParent(iy < 1.3f ? fridgeDoor : g, true);
         }
 
         static void Bottles(Transform g, Vector3 pos, string kind)
@@ -523,6 +530,9 @@ namespace JuegoDeMiedo.EditorTools
             ModelosReales.Swap(gf, "vintage_grandfather_clock_01_glass", ModelosReales.Glass());
             Solid(lv, new Vector3(7.2f + T + 0.2f, 1.1f, 7.35f), new Vector3(0.42f, 2.2f, 0.62f));
             var hands = gf.AddComponent<WallClock>();
+            hands.center = new Vector3(0, 1.732f, 0);
+            var tick = gf.AddComponent<LoopSound>();
+            tick.clipName = "reloj"; tick.volume = 0.35f; tick.minDistance = 0.8f;
             foreach (var r in gf.GetComponentsInChildren<Renderer>())
             {
                 // El eje de las agujas está en el centro de la esfera; el modelo trae la aguja sola

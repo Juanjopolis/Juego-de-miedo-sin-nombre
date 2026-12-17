@@ -23,6 +23,33 @@ namespace JuegoDeMiedo
 
         Vector3 worldScale;
         float restUntil;
+        // Viaje a la mano o a su lugar
+        const float GlideTime = 0.28f;
+        float glide = 1f;
+        Vector3 fromPos, toPos, fromScale, toScale;
+        Quaternion fromRot, toRot;
+
+        void StartGlide(Vector3 pos, Quaternion rot, Vector3 scale)
+        {
+            toPos = pos; toRot = rot; toScale = scale;
+            fromPos = transform.localPosition; fromRot = transform.localRotation; fromScale = transform.localScale;
+            glide = Moves.Instant || !isActiveAndEnabled ? 1f : 0f;
+            if (glide >= 1f) Settle(1f);
+        }
+
+        void Settle(float k)
+        {
+            transform.localPosition = Vector3.Lerp(fromPos, toPos, k) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * 0.05f);
+            transform.localRotation = Quaternion.Slerp(fromRot, toRot, k);
+            transform.localScale = Vector3.Lerp(fromScale, toScale, k);
+        }
+
+        void Update()
+        {
+            if (glide >= 1f) return;
+            glide = Mathf.Min(1f, glide + Time.deltaTime / GlideTime);
+            Settle(Mathf.SmoothStep(0f, 1f, glide));
+        }
 
         void Awake()
         {
@@ -53,10 +80,8 @@ namespace JuegoDeMiedo
         public void AttachToHand(Transform hand)
         {
             if (PlacedAt != null) { PlacedAt.Placed = null; PlacedAt.NotifyChanged(); PlacedAt = null; }
-            transform.SetParent(hand, false);
-            transform.localPosition = holdOffset;
-            transform.localRotation = Quaternion.Euler(holdEuler);
-            transform.localScale = Vector3.Scale(worldScale, holdScale);
+            transform.SetParent(hand, true);
+            StartGlide(holdOffset, Quaternion.Euler(holdEuler), Vector3.Scale(worldScale, holdScale));
             foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
             foreach (var r in GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
@@ -67,8 +92,7 @@ namespace JuegoDeMiedo
         {
             restUntil = Time.time + 1f;
             transform.SetParent(null, true);
-            transform.SetPositionAndRotation(position, rotation);
-            transform.localScale = worldScale;
+            StartGlide(position, rotation, worldScale);
             foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = true;
             foreach (var r in GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         }

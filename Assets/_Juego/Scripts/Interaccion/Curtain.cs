@@ -18,6 +18,7 @@ namespace JuegoDeMiedo
         public bool flapping; // la de mamá con la tormenta
         /// <summary>La historia la necesita como está: no se puede tocar.</summary>
         public bool Scripted { get; set; }
+        float ripple;
         float amount = -1f; // 0 abierta, 1 cerrada
 
         public event System.Action Changed;
@@ -34,7 +35,7 @@ namespace JuegoDeMiedo
         {
             if (Scripted || Moving) return;
             SetClosed(!isClosed);
-            GameAudio.PlayAt(SynthSounds.Get("pis"), transform.position, SoundCategory.Efectos, 0.15f, 1f, 2.2f);
+            GameAudio.PlayAt(SynthSounds.Get("cortina"), transform.position, SoundCategory.Efectos, 0.35f);
         }
 
         public void SetClosed(bool closed)
@@ -53,15 +54,25 @@ namespace JuegoDeMiedo
         void Pose(float k)
         {
             cloth.localPosition = Vector3.Lerp(openLocalPos, closedLocalPos, k);
-            cloth.localScale = Vector3.Lerp(openLocalScale, closedLocalScale, k);
+            var scale = Vector3.Lerp(openLocalScale, closedLocalScale, k);
+            // Al correrla, los pliegues se inflan y se acomodan
+            float puff = 1f + ripple * 0.55f * Mathf.Sin(Time.time * 13f);
+            if (scale.x < scale.z) scale.x *= puff; else scale.z *= puff;
+            cloth.localScale = scale;
         }
 
         void Update()
         {
             if (Moving)
             {
-                amount = Mathf.MoveTowards(amount, isClosed ? 1f : 0f, Time.deltaTime / 0.7f);
+                amount = Mathf.MoveTowards(amount, isClosed ? 1f : 0f, Time.deltaTime / 0.8f);
+                ripple = 1f;
                 Pose(Mathf.SmoothStep(0f, 1f, amount));
+            }
+            else if (ripple > 0f)
+            {
+                ripple = Mathf.Max(0f, ripple - Time.deltaTime / 1.3f);
+                Pose(amount);
             }
             if (!flapping)
             {

@@ -15,10 +15,26 @@ namespace JuegoDeMiedo
         public bool usable = true;
         public string notUsableThought = "Mejor no. Si prendo la luz grande no me duermo más.";
 
+        [Header("Lo que se mueve")]
+        [Tooltip("La tecla: se hunde de un lado o del otro.")]
+        public Transform rocker;
+        [Tooltip("Lucecita naranja que ayuda a encontrarla a oscuras.")]
+        public Renderer pilot;
+        public float rockerAngle = 11f;
+        float rock = 99f;
+
         public static bool PowerOn { get; private set; } = true;
         static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
 
         void Start() => Apply();
+
+        void Update()
+        {
+            float to = isOn ? rockerAngle : -rockerAngle;
+            if (rocker == null || rock == to) return;
+            rock = rock > 90f ? to : Mathf.MoveTowards(rock, to, rockerAngle * 2f / 0.07f * Time.deltaTime);
+            rocker.localRotation = Quaternion.Euler(rock, 0f, 0f);
+        }
 
         public override string Prompt => (isOn && PowerOn ? "Apagar la luz de " : "Prender la luz de ") + roomName;
 
@@ -41,6 +57,7 @@ namespace JuegoDeMiedo
         {
             bool lit = isOn && PowerOn;
             foreach (var l in lights) if (l != null) l.enabled = lit;
+            if (pilot != null) pilot.enabled = PowerOn && !isOn;
             foreach (var b in bulbs)
             {
                 if (b == null) continue;

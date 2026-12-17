@@ -24,6 +24,12 @@ namespace JuegoDeMiedo
         public float flickerAmount = 0.06f;
         public float flickerSpeed = 7f;
 
+        [Header("Cadenita")]
+        [Tooltip("La cadenita de la que se tira: baja y vuelve, y queda hamacándose.")]
+        public Transform chain;
+        float pulledAt = -9f;
+        Vector3 chainHome;
+
         float baseIntensity;
         static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
         Color emissionOn;
@@ -32,6 +38,7 @@ namespace JuegoDeMiedo
         void Awake()
         {
             baseIntensity = lampLight.intensity;
+            if (chain != null) chainHome = chain.localPosition;
             if (bulbRenderer != null) emissionOn = bulbRenderer.sharedMaterial.GetColor(EmissionColor);
             Apply();
         }
@@ -41,6 +48,7 @@ namespace JuegoDeMiedo
         public override void Interact(PlayerController player)
         {
             GameAudio.PlayAt(SynthSounds.Get("click"), transform.position, SoundCategory.Efectos, 0.5f);
+            pulledAt = Time.time;
             if (burned) { Subtitles.Comment("Se quemó. No hay otro foco en toda la casa."); return; }
             if (!usable && !isOn) { Subtitles.Comment(notUsableThought); return; }
             SetOn(!isOn);
@@ -77,6 +85,12 @@ namespace JuegoDeMiedo
 
         void Update()
         {
+            float t = Time.time - pulledAt;
+            if (chain != null && t < 2.5f)
+            {
+                chain.localPosition = chainHome + Vector3.down * (0.028f * Mathf.Clamp01(Mathf.Min(t / 0.07f, (0.26f - t) / 0.14f)));
+                chain.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 11f) * 14f * Mathf.Clamp01(1f - t / 2.4f));
+            }
             if (!isOn || flickeringOut) return;
             float noise = Mathf.PerlinNoise(Time.time * flickerSpeed, 0.37f) - 0.5f;
             lampLight.intensity = baseIntensity * (1f + noise * 2f * flickerAmount);

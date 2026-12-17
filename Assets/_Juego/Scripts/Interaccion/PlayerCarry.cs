@@ -14,7 +14,7 @@ namespace JuegoDeMiedo
             if (Held != null) DropOnFloor(); // tenía otra cosa: la deja en el piso y agarra esta
             Held = item;
             item.AttachToHand(hand);
-            GameAudio.PlayAt(SynthSounds.Get("paso"), transform.position, SoundCategory.Efectos, 0.15f, 1f, 1.8f);
+            GameAudio.PlayAt(SynthSounds.Get("tela"), transform.position, SoundCategory.Efectos, 0.4f, 1f);
         }
 
         public CarryItem Drop()

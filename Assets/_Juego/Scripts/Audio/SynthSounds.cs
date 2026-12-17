@@ -66,6 +66,14 @@ namespace JuegoDeMiedo
                 case "silencio": return MakeClip("silencio", new float[Rate / 4]);
                 case "agua": return WaterPour();
                 case "bostezo": return Yawn();
+                case "cortina": return CurtainSlide();
+                case "picaporte": return Handle();
+                case "tela": return Cloth();
+                case "canilla": return TapLoop();
+                case "cisterna": return Flush();
+                case "acorde": return Chord();
+                case "heladera_abrir": return FridgeSeal();
+                case "trago": return Gulp();
                 case "estatica": return Static();
                 default:
                     Debug.LogWarning("[SynthSounds] No existe el sonido " + name);
@@ -699,6 +707,136 @@ namespace JuegoDeMiedo
             HighPass(d, 400);
             AddTone(d, 0, 2.2f, 500, 0.05f, 0.5f, 1100); // se va llenando el vaso
             return MakeClip("agua", d, peak: 0.5f);
+        }
+
+        /// <summary>Argollas que corren por el barral y la tela atrás.</summary>
+        static AudioClip CurtainSlide()
+        {
+            var r = new System.Random(101);
+            var d = Buf(0.95f);
+            for (int i = 0; i < d.Length; i++)
+            {
+                float t = (float)i / Rate;
+                d[i] = Noise(r) * 0.5f * Mathf.Sin(Mathf.Clamp01(t / 0.9f) * Mathf.PI) * (0.6f + 0.4f * Mathf.Sin(t * 70f));
+            }
+            LowPass(d, 2200);
+            HighPass(d, 300);
+            for (int i = 0; i < 11; i++)
+            {
+                float s = 0.04f + i * 0.068f + (float)r.NextDouble() * 0.03f;
+                AddTone(d, s, 0.08f, 2600 + (float)r.NextDouble() * 1600, 0.16f, 60f);
+                AddNoiseBurst(d, r, s, 0.01f, 0.2f, 400f);
+            }
+            return MakeClip("cortina", d, peak: 0.5f);
+        }
+
+        static AudioClip Handle()
+        {
+            var r = new System.Random(103);
+            var d = Buf(0.5f);
+            foreach (float s in new[] { 0f, 0.13f, 0.3f })
+            {
+                AddNoiseBurst(d, r, s, 0.02f, 0.8f, 250f);
+                AddTone(d, s, 0.06f, 1450, 0.3f, 70f);
+                AddTone(d, s, 0.08f, 420, 0.4f, 50f);
+            }
+            return MakeClip("picaporte", d, peak: 0.6f);
+        }
+
+        static AudioClip Cloth()
+        {
+            var r = new System.Random(107);
+            var d = Buf(0.45f);
+            for (int i = 0; i < d.Length; i++)
+            {
+                float t = (float)i / Rate / 0.45f;
+                d[i] = Noise(r) * Mathf.Sin(t * Mathf.PI) * (0.5f + 0.5f * Mathf.Abs(Mathf.Sin(t * 9f)));
+            }
+            LowPass(d, 1800);
+            HighPass(d, 250);
+            return MakeClip("tela", d, peak: 0.5f);
+        }
+
+        /// <summary>Chorro parejo que se repite sin cortes.</summary>
+        static AudioClip TapLoop()
+        {
+            var r = new System.Random(109);
+            const float loop = 2f, fade = 0.2f;
+            var raw = Buf(loop + fade);
+            for (int i = 0; i < raw.Length; i++) raw[i] = Noise(r) * (0.8f + 0.2f * Mathf.Sin((float)i / Rate * 31f));
+            LowPass(raw, 3200);
+            HighPass(raw, 500);
+            var d = Buf(loop);
+            int f = (int)(fade * Rate);
+            for (int i = 0; i < d.Length; i++) d[i] = i < f ? Mathf.Lerp(raw[d.Length + i < raw.Length ? d.Length + i : i], raw[i], (float)i / f) : raw[i];
+            return MakeClip("canilla", d, peak: 0.4f);
+        }
+
+        static AudioClip Flush()
+        {
+            var r = new System.Random(113);
+            var d = Buf(5.5f);
+            for (int i = 0; i < d.Length; i++)
+            {
+                float t = (float)i / Rate;
+                float rush = Mathf.Clamp01(t * 6f) * Mathf.Exp(-Mathf.Max(0f, t - 1.4f) * 1.6f);
+                float fill = 0.16f * Mathf.Clamp01((t - 1.5f) * 2f) * Mathf.Clamp01((5.4f - t) * 2f);
+                d[i] = Noise(r) * (rush * (0.75f + 0.25f * Mathf.Sin(t * 38f + Mathf.Sin(t * 9f) * 3f)) + fill);
+            }
+            LowPass(d, 1900);
+            HighPass(d, 120);
+            AddNoiseBurst(d, r, 0, 0.02f, 0.5f, 200f);
+            return MakeClip("cisterna", d, peak: 0.6f);
+        }
+
+        /// <summary>Mi menor rasgueado despacio, con la guitarra desenchufada.</summary>
+        static AudioClip Chord()
+        {
+            var r = new System.Random(127);
+            var d = Buf(3.5f);
+            float[] notes = { 82.4f, 123.5f, 164.8f, 196f, 246.9f, 329.6f };
+            for (int s = 0; s < notes.Length; s++)
+            {
+                // Cuerda pulsada (Karplus-Strong): ruido que da vueltas y se va apagando
+                int n = Mathf.RoundToInt(Rate / notes[s]), start = (int)(s * 0.045f * Rate), p = 0;
+                var line = new float[n];
+                for (int i = 0; i < n; i++) line[i] = Noise(r);
+                for (int i = start; i < d.Length; i++)
+                {
+                    float a = line[p], b = line[(p + 1) % n];
+                    d[i] += a * 0.3f;
+                    line[p] = (a + b) * 0.4985f;
+                    p = (p + 1) % n;
+                }
+            }
+            HighPass(d, 180);
+            int tail = Rate / 2;
+            for (int i = 0; i < tail; i++) d[d.Length - 1 - i] *= (float)i / tail;
+            return MakeClip("acorde", d, peak: 0.5f);
+        }
+
+        static AudioClip FridgeSeal()
+        {
+            var r = new System.Random(131);
+            var d = Buf(0.5f);
+            AddNoiseBurst(d, r, 0, 0.12f, 0.5f, 35f);
+            AddTone(d, 0.02f, 0.2f, 130, 0.8f, 22f, 90);
+            LowPass(d, 1500);
+            AddTone(d, 0.16f, 0.12f, 2900, 0.06f, 30f);
+            AddTone(d, 0.2f, 0.15f, 3400, 0.05f, 30f);
+            return MakeClip("heladera_abrir", d, peak: 0.5f);
+        }
+
+        static AudioClip Gulp()
+        {
+            var d = Buf(1.7f);
+            foreach (float s in new[] { 0.05f, 0.6f, 1.15f })
+            {
+                AddTone(d, s, 0.12f, 210, 0.8f, 20f, 520);
+                AddTone(d, s + 0.13f, 0.1f, 340, 0.5f, 30f, 160);
+            }
+            LowPass(d, 900);
+            return MakeClip("trago", d, peak: 0.5f);
         }
 
         static AudioClip Yawn()

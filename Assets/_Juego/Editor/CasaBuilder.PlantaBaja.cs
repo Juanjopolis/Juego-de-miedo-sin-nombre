@@ -22,6 +22,10 @@ namespace JuegoDeMiedo.EditorTools
         static void Bread(Transform g, Vector3 pos, float yaw)
             => Shape("Pancito", g, pos, Formas.Rounded(new Vector3(0.115f, 0.058f, 0.072f), 0.028f, 1f, 6), m.Cardboard, new Vector3(0, yaw, 0));
 
+        static Faucet kitchenTap;
+        static Transform waterGlass, fridgeDoor;
+        static readonly List<GameObject> shelfBowls = new();
+
         static void FurnishKitchen(Transform g)
         {
             // Bajomesada con puertas, mesada de granito con la pileta hundida y azulejos atrás
@@ -56,7 +60,10 @@ namespace JuegoDeMiedo.EditorTools
                 float shell = RoundBox(p, new Vector3(0, 0.82f, 0), new Vector3(0.565f, 0.17f, 0.375f), 0.04f);
                 return Cut(Mathf.Min(rim, shell), RoundBox(p, new Vector3(0, 0.9f, 0), new Vector3(0.53f, 0.3f, 0.34f), 0.05f), 0.006f);
             }), chrome);
-            Tap(g, new Vector3(3.4f, 0.9f, 0.065f), 0.24f, 0.18f);
+            kitchenTap = Tap(g, new Vector3(3.4f, 0.9f, 0.065f), 0.24f, 0.18f, 0.32f);
+            // El vaso de Luis, boca arriba al lado de la pileta (el agua aparece cuando se sirve)
+            waterGlass = Shape("Vaso_De_Agua", g, new Vector3(3.05f, 0.9f, 0.5f), GlassMesh(), glassware).transform;
+            Shape("Agua", waterGlass, new Vector3(0, 0.011f, 0), Cup(new(0.001f, 0.082f), new(0.0305f, 0.082f), new(0.0255f, 0f), new(0.001f, 0f)), m.Glass).GetComponent<Renderer>().enabled = false;
             Block("Azulejos", g, new Vector3(1.42f, 0.9f, 0), new Vector3(x1, 1.56f, 0.011f), tileSplash, false);
             Block("Azulejos_Este", g, new Vector3(x1 - 0.011f, 0.9f, 0.011f), new Vector3(x1, 1.56f, 0.66f), tileSplash, false);
 
@@ -76,18 +83,50 @@ namespace JuegoDeMiedo.EditorTools
 
             // Heladera con freezer arriba, notas e imanes
             var fridge = Placed("Heladera", g, new Vector3(0.42f, 0, 4.45f), 90);
-            Shape("Cuerpo", fridge, new Vector3(0, 0.95f, -0.03f), Formas.Rounded(new Vector3(0.72f, 1.8f, 0.62f), 0.03f, 1f, 5), bone);
-            Shape("Puerta", fridge, new Vector3(0, 0.7f, 0.315f), Formas.Rounded(new Vector3(0.72f, 1.22f, 0.065f), 0.022f, 1f, 5), bone);
+            Shape("Fondo", fridge, new Vector3(0, 0.95f, -0.32f), Formas.Rounded(new Vector3(0.72f, 1.8f, 0.04f), 0.015f, 1f, 3), bone);
+            foreach (float s in new[] { -1f, 1f }) Shape("Lado", fridge, new Vector3(s * 0.338f, 0.95f, -0.03f), Formas.Rounded(new Vector3(0.044f, 1.8f, 0.62f), 0.018f, 1f, 4), bone);
+            Shape("Arriba", fridge, new Vector3(0, 1.575f, -0.03f), Formas.Rounded(new Vector3(0.7f, 0.55f, 0.62f), 0.018f, 1f, 4), bone);
+            Shape("Abajo", fridge, new Vector3(0, 0.1f, -0.03f), Formas.Rounded(new Vector3(0.7f, 0.1f, 0.62f), 0.015f, 1f, 3), bone);
+            // Adentro: estantes, comida y la luz que se prende al abrir
+            foreach (float sy in new[] { 0.48f, 0.78f, 1.05f })
+            {
+                Box("Estante", fridge, new Vector3(0, sy, -0.05f), new Vector3(0.628f, 0.006f, 0.48f), m.Glass, false);
+                Box("Estante_Borde", fridge, new Vector3(0, sy, 0.192f), new Vector3(0.628f, 0.014f, 0.008f), bone, false);
+            }
+            Vector3 In(float x, float y, float z) => fridge.TransformPoint(new Vector3(x, y, z));
+            ModelosReales.Remove(ModelosReales.Place("long_life_food", "1k", fridge, new Vector3(0.05f, 0.784f, 0f), 90, Vector3.one * 0.9f), n => n.Contains("beans") || n.Contains("sardines"));
+            ModelosReales.Place("jug_01", "1k", fridge, new Vector3(0.2f, 0.484f, 0.02f), 60, Vector3.one * 0.95f);
+            ModelosReales.Place("pot_enamel_01", "1k", fridge, new Vector3(-0.12f, 0.484f, -0.02f), 70, Vector3.one * 0.8f);
+            Shape("Milanesas", fridge, new Vector3(-0.1f, 1.054f, 0f), PlateMesh(), loza);
+            for (int i = 0; i < 3; i++) Shape("Milanesa", fridge, new Vector3(-0.1f + (i - 1) * 0.02f, 1.066f + i * 0.013f, (i - 1) * 0.015f), Formas.Rounded(new Vector3(0.17f, 0.014f, 0.11f), 0.0068f, 1f, 4), m.Cardboard, new Vector3(0, 35 * i, 0));
+            Shape("Manteca", fridge, new Vector3(0.18f, 1.073f, 0.05f), Formas.Rounded(new Vector3(0.11f, 0.04f, 0.07f), 0.006f), m.Socks);
+            foreach (float bx in new[] { -0.15f, 0.15f }) Shape("Cajon_Verduras", fridge, new Vector3(bx, 0.25f, -0.03f), Formas.Rounded(new Vector3(0.29f, 0.18f, 0.46f), 0.015f), m.White);
+            var inside = PointLight("Luz_Heladera", In(0, 1.2f, 0.12f), new Color(1f, 0.95f, 0.82f), 0.32f, 2.2f, false, fridge);
+            inside.enabled = false;
+            // La puerta (bisagra del lado de la mesada, así abierta no tapa el paso al living)
+            fridgeDoor = Group("Puerta_Heladera", fridge);
+            fridgeDoor.localPosition = new Vector3(0.36f, 0, 0.29f);
+            var fd = Shape("Puerta", fridgeDoor, new Vector3(-0.36f, 0.7f, 0.025f), Formas.Rounded(new Vector3(0.72f, 1.22f, 0.065f), 0.022f, 1f, 5), bone);
+            fd.AddComponent<BoxCollider>().size = new Vector3(0.72f, 1.22f, 0.075f);
+            Shape("Burlete", fridgeDoor, new Vector3(-0.36f, 0.7f, -0.012f), Formas.Rounded(new Vector3(0.66f, 1.14f, 0.012f), 0.005f), m.White);
+            foreach (float sy in new[] { 0.35f, 0.75f }) Shape("Balcon", fridgeDoor, new Vector3(-0.36f, sy, -0.05f), Formas.Rounded(new Vector3(0.56f, 0.07f, 0.08f), 0.01f), m.White);
+            Shape("Botella_Agua", fridgeDoor, new Vector3(-0.24f, 0.385f, -0.05f), Formas.Lathe(new(0.034f, 0f), new(0.036f, 0.01f), new(0.036f, 0.17f), new(0.014f, 0.23f), new(0.014f, 0.26f), new(0.001f, 0.262f)), glassware);
+            var door = fridgeDoor.gameObject.AddComponent<Door>();
+            door.openAngle = 105f; door.speed = 150f; door.thing = "la heladera";
+            door.openSound = "heladera_abrir"; door.insideLight = inside; door.closeWhenFar = 2.6f;
             Shape("Freezer", fridge, new Vector3(0, 1.585f, 0.315f), Formas.Rounded(new Vector3(0.72f, 0.52f, 0.065f), 0.022f, 1f, 5), bone);
             foreach (var (hy, hh) in new[] { (1.02f, 0.4f), (1.5f, 0.24f) })
-                Shape("Manija", fridge, new Vector3(0.3f, hy, 0.345f), Formas.Tube(0.011f, new(0, -hh / 2, 0), new(0, -hh / 2 + 0.01f, 0.035f), new(0, -hh / 2 + 0.05f, 0.045f), new(0, hh / 2 - 0.05f, 0.045f), new(0, hh / 2 - 0.01f, 0.035f), new(0, hh / 2, 0)), chrome);
+                Shape("Manija", hy < 1.2f ? fridgeDoor : fridge, hy < 1.2f ? new Vector3(-0.66f, hy, 0.055f) : new Vector3(-0.3f, hy, 0.345f), Formas.Tube(0.011f, new(0, -hh / 2, 0), new(0, -hh / 2 + 0.01f, 0.035f), new(0, -hh / 2 + 0.05f, 0.045f), new(0, hh / 2 - 0.05f, 0.045f), new(0, hh / 2 - 0.01f, 0.035f), new(0, hh / 2, 0)), chrome);
             Box("Zocalo", fridge, new Vector3(0, 0.04f, 0.0f), new Vector3(0.68f, 0.08f, 0.6f), m.Black, false);
             foreach (var (mx, my, mw, mh, mat, rz) in new[] { (0.16f, 1.16f, 0.07f, 0.07f, m.Orange, -8f), (0.12f, 1.62f, 0.12f, 0.09f, m.Towel, -3f) })
             {
-                Box("Nota", fridge, new Vector3(mx, my, 0.3485f), new Vector3(mw, mh, 0.001f), mat, false, false).transform.localRotation = Quaternion.Euler(0, 0, rz);
-                Sphere("Iman", fridge, new Vector3(mx, my + mh * 0.38f, 0.351f), new Vector3(0.02f, 0.02f, 0.01f), m.Curtain);
+                var on = my < 1.3f ? fridgeDoor : fridge;
+                var off = my < 1.3f ? fridgeDoor.localPosition : Vector3.zero;
+                Box("Nota", on, new Vector3(mx, my, 0.3485f) - off, new Vector3(mw, mh, 0.001f), mat, false, false).transform.localRotation = Quaternion.Euler(0, 0, rz);
+                Sphere("Iman", on, new Vector3(mx, my + mh * 0.38f, 0.351f) - off, new Vector3(0.02f, 0.02f, 0.01f), m.Curtain);
             }
-            Solid(fridge, new Vector3(0, 0.94f, 0), new Vector3(0.74f, 1.85f, 0.7f));
+            Solid(fridge, new Vector3(0, 0.94f, -0.035f), new Vector3(0.74f, 1.85f, 0.63f));
+            Solid(fridge, new Vector3(0, 1.585f, 0.3f), new Vector3(0.72f, 0.52f, 0.1f));
             var fls = fridge.gameObject.AddComponent<LoopSound>();
             fls.clipName = "heladera"; fls.volume = 0.25f; fls.minDistance = 1f;
 
@@ -110,7 +149,9 @@ namespace JuegoDeMiedo.EditorTools
             Block("Estante_Bowls", g, new Vector3(4.68f, 1.3f, 1.0f), new Vector3(4.94f, 1.325f, 2.6f), m.Wood);
             foreach (float sz in new[] { 1.2f, 2.4f }) Shape("Mensula", g, new Vector3(4.93f, 1.3f, sz), Formas.Tube(0.008f, new(0, -0.16f, 0), new(0, -0.02f, 0), new(-0.02f, -0.005f, 0), new(-0.2f, -0.005f, 0)), chrome);
             var bowlMesh = BowlMesh();
-            for (int i = 0; i < 4; i++) Shape("Bowl_" + i, g, new Vector3(4.8f, 1.325f + (i == 3 ? 0.028f : 0f), i == 3 ? 1.62f : 1.2f + i * 0.42f), bowlMesh, chrome);
+            shelfBowls.Clear();
+            for (int i = 0; i < 4; i++) shelfBowls.Add(Shape("Bowl_" + i, g, new Vector3(4.8f, 1.325f + (i == 3 ? 0.028f : 0f), i == 3 ? 1.62f : 1.2f + i * 0.42f), bowlMesh, chrome));
+            shelfBowls.Reverse(); // el primero que se cae es el de arriba de la pila
 
             Window(g, false, 0f, 1f, 2.0f, 3.4f, 1.0f, 2.1f);
             Drapes(g, false, 0f, 1f, 2.0f, 3.4f, 2.22f, 0.95f, curtainLight, 0.26f);
@@ -319,6 +360,17 @@ namespace JuegoDeMiedo.EditorTools
         static void BuildGuitar(Transform g, Vector3 pos)
         {
             var root = Placed("Guitarra", g, pos, 18f); // un poco girada hacia la pieza
+            var strings = Group("Cuerdas", root);
+            strings.localPosition = new Vector3(0f, 0.2f, 0);
+            strings.localRotation = Quaternion.Euler(0f, 0f, -13f);
+            var strum = Group("Tocar_Guitarra", root);
+            strum.localPosition = new Vector3(0.02f, 0.62f, 0);
+            var gc = strum.gameObject.AddComponent<BoxCollider>();
+            gc.isTrigger = true; gc.size = new Vector3(0.3f, 0.95f, 0.34f);
+            var play = strum.gameObject.AddComponent<SoundProp>();
+            play.prompt = "Rasguear la guitarra"; play.clip = "acorde"; play.volume = 0.45f; play.wait = 2f;
+            play.comment = "Despacito, que a esta hora me matan.";
+            play.part = strings; play.push = new Vector3(0, 0, 0.0012f); play.vibrate = 1.8f;
             var t = Group("Strato", root);
             t.localPosition = new Vector3(0f, 0.2f, 0);
             t.localRotation = Quaternion.Euler(0f, 0f, -13f); // recostada hacia atrás (la guitarra mira hacia -X)
@@ -380,7 +432,7 @@ namespace JuegoDeMiedo.EditorTools
                 Shape("Clavija", t, new Vector3(-0.0215f, y, 0.041f + i * 0.0045f), Formas.Rounded(new Vector3(0.009f, 0.015f, 0.016f), 0.0043f), chrome);
                 Cyl("Eje", t, new Vector3(-0.0215f, y, 0.031f + i * 0.0045f), 0.004f, 0.012f, chrome).transform.localRotation = Quaternion.Euler(90, 0, 0);
                 // Cada cuerda va del puente a la cejuela y de ahí a su clavija
-                Shape("Cuerda", t, Vector3.zero, Formas.Tube(i < 3 ? 0.0009f : 0.0006f, new(-0.0345f, 0.152f, 0.028f - i * 0.0105f), new(-0.0375f, neckTop, 0.0198f - i * 0.0071f), new(-0.0335f, y, z0)), chrome);
+                Shape("Cuerda", strings, Vector3.zero, Formas.Tube(i < 3 ? 0.0009f : 0.0006f, new(-0.0345f, 0.152f, 0.028f - i * 0.0105f), new(-0.0375f, neckTop, 0.0198f - i * 0.0071f), new(-0.0335f, y, z0)), chrome);
             }
             Shape("Boton_Correa", t, new Vector3(0, 0.43f, 0.118f), Cup(new(0.001f, 0.014f), new(0.0065f, 0.013f), new(0.0035f, 0.006f), new(0.005f, 0f), new(0.001f, 0f)), chrome);
 

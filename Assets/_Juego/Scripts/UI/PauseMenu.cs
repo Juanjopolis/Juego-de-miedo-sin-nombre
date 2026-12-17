@@ -83,6 +83,19 @@ namespace JuegoDeMiedo
             info.rectTransform.sizeDelta = new Vector2(1000, 40);
             info.rectTransform.anchoredPosition = new Vector2(0, 200);
 
+            // Lo que hay que hacer y las teclas, siempre a mano
+            if (GameSettings.ShowObjectives && Objective.Current.Length > 0)
+            {
+                var what = UIKit.Label(page.transform, "<color=#bfa98a>Qué hacer:</color>  " + Objective.Current, 26, TextAnchor.UpperCenter, UIKit.TextColor);
+                what.supportRichText = true;
+                what.rectTransform.sizeDelta = new Vector2(1100, 220);
+                what.rectTransform.anchoredPosition = new Vector2(0, -330);
+            }
+            var keys = UIKit.Label(page.transform, "<b>Teclas</b>\n\nWASD   caminar\nShift   caminar más rápido\nMouse   mirar\nE   usar lo que mirás\nTab   sacar o guardar el celular\nF   linterna\nQ   a dónde ir\nEspacio   cerrar los ojos", 24, TextAnchor.MiddleLeft, UIKit.DimText);
+            keys.supportRichText = true;
+            keys.rectTransform.sizeDelta = new Vector2(420, 440);
+            keys.rectTransform.anchoredPosition = new Vector2(600, -20);
+
             var col = UIKit.Column("Botones", page.transform, new Vector2(480, 400), new Vector2(0, -40));
             UIKit.Button(col, "Continuar", Resume);
             UIKit.Button(col, "Opciones", () =>

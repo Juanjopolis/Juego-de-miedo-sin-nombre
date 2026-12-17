@@ -389,13 +389,25 @@ namespace JuegoDeMiedo.EditorTools
             var pivot = Group(name);
             pivot.position = hinge;
             var leaf = Box("Hoja", pivot, new Vector3(-width / 2, 1.02f, 0f), new Vector3(width - 0.02f, 2.03f, 0.04f), m.Wood, true, false);
-            Box("Picaporte", pivot, new Vector3(-width + 0.1f, 1.0f, -0.04f), new Vector3(0.1f, 0.025f, 0.03f), m.Metal, false, false);
-            Box("Picaporte2", pivot, new Vector3(-width + 0.1f, 1.0f, 0.04f), new Vector3(0.1f, 0.025f, 0.03f), m.Metal, false, false);
+            // Picaportes con su chapa y la cerradura; giran al usarlos
+            var handles = new List<Transform>();
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var at = new Vector3(-width + 0.085f, 1.0f, side * 0.02f);
+                Shape("Chapa", pivot, at + new Vector3(0, -0.035f, side * 0.003f), Formas.Rounded(new Vector3(0.042f, 0.2f, 0.007f), 0.003f), brass);
+                Box("Cerradura", pivot, at + new Vector3(0, -0.095f, side * 0.0068f), new Vector3(0.006f, 0.018f, 0.001f), m.Black, false, false);
+                var h = Group("Picaporte", pivot);
+                h.localPosition = at;
+                Shape("Manija", h, Vector3.zero, Formas.Tube(0.0085f, new(0, 0, side * 0.004f), new(0, 0, side * 0.03f), new(0.006f, 0, side * 0.046f), new(0.03f, -0.001f, side * 0.052f), new(0.075f, 0.001f, side * 0.052f), new(0.115f, -0.004f, side * 0.05f)), brass);
+                Shape("Roseta", h, Vector3.zero, Formas.Lathe(new(0.011f, 0.022f), new(0.014f, 0.012f), new(0.02f, 0.006f), new(0.02f, 0f)), brass, new Vector3(side * 90f, 0, 0));
+                handles.Add(h);
+            }
             // Tableros en relieve, de los dos lados
             foreach (float side in new[] { -1f, 1f })
                 foreach (var (py, ph) in new[] { (0.5f, 0.72f), (1.46f, 0.9f) })
                     Shape("Tablero", pivot, new Vector3(-width / 2, py, side * 0.018f), Formas.Rounded(new Vector3(width - 0.24f, ph, 0.02f), 0.008f, 1.2f), m.Wood);
             var door = pivot.gameObject.AddComponent<Door>();
+            door.handles = handles.ToArray();
             door.openAngle = 95f * openSign;
             door.startAngle = startAngle * openSign;
             door.locked = locked;
@@ -556,6 +568,7 @@ namespace JuegoDeMiedo.EditorTools
             var volume = go.AddComponent<Volume>();
             volume.isGlobal = true;
             volume.sharedProfile = profile;
+            go.AddComponent<LightBounceGuard>();
         }
 
         // ---------- Estructura (pisos, paredes, techos) ----------
@@ -715,6 +728,11 @@ namespace JuegoDeMiedo.EditorTools
             lampLight.transform.localPosition = new Vector3(0, 0.36f, 0);
             var lamp = lampRoot.gameObject.AddComponent<LampSwitch>();
             lamp.lampLight = lampLight;
+            var chain = Group("Cadenita", lampRoot);
+            chain.localPosition = new Vector3(0.045f, 0.3f, 0.055f);
+            for (int i = 0; i < 9; i++) Sphere("Eslabon", chain, new Vector3(0, -0.004f - i * 0.008f, 0), Vector3.one * 0.0048f, brass);
+            Shape("Pomo", chain, new Vector3(0, -0.092f, 0), Formas.Lathe(new(0.001f, 0f), new(0.006f, 0.002f), new(0.0075f, 0.008f), new(0.004f, 0.016f), new(0.001f, 0.018f)), brass);
+            lamp.chain = chain;
             lamp.bulbRenderer = shade.GetComponent<Renderer>();
             lamp.isOn = false;
             r.lamp = lamp;
@@ -1032,11 +1050,25 @@ namespace JuegoDeMiedo.EditorTools
 
         static LightSwitch Switch(string name, Vector3 pos, string roomName, Light[] lights, Renderer[] bulbs)
         {
-            var go = Box(name, null, pos, new Vector3(0.08f, 0.12f, 0.03f), m.White, true, false);
-            var col = (BoxCollider)go.GetComponent<Collider>();
-            col.size = new Vector3(2.5f, 2.5f, 6f); // más fácil de apuntar
+            // Las llaves están siempre en paredes a lo largo de X: miran para el lado de la habitación
+            bool south = Mathf.Abs(pos.z - (4f + T / 2 + 0.02f)) < 0.01f;
+            var go = Group(name);
+            go.position = pos + new Vector3(0, 0, south ? -0.0165f : 0.0165f);
+            go.rotation = Quaternion.Euler(0, south ? 0 : 180, 0);
+            var col = go.gameObject.AddComponent<BoxCollider>();
+            col.size = new Vector3(0.2f, 0.3f, 0.18f); // más fácil de apuntar
             col.isTrigger = true;
-            var sw = go.AddComponent<LightSwitch>();
+            var sw = go.gameObject.AddComponent<LightSwitch>();
+            Shape("Tapa", go, new Vector3(0, 0, 0.005f), Formas.Rounded(new Vector3(0.08f, 0.122f, 0.011f), 0.004f), bone);
+            Shape("Hueco", go, new Vector3(0, 0, 0.0108f), Formas.Rounded(new Vector3(0.042f, 0.07f, 0.001f), 0.0004f), m.Black);
+            var rocker = Group("Tecla", go);
+            rocker.localPosition = new Vector3(0, 0, 0.0105f);
+            Shape("Tecla_Cuerpo", rocker, new Vector3(0, 0, 0.0035f), Formas.Rounded(new Vector3(0.038f, 0.066f, 0.013f), 0.004f), m.White);
+            sw.rocker = rocker;
+            var pilotMat = Mats.Make("Llave_Piloto", new Color(0.2f, 0.06f, 0.01f), 0.4f);
+            pilotMat.EnableKeyword("_EMISSION"); pilotMat.SetColor("_EmissionColor", new Color(1f, 0.32f, 0.06f) * 1.6f);
+            sw.pilot = Shape("Piloto", rocker, new Vector3(0, -0.02f, 0.0103f), Formas.Rounded(new Vector3(0.011f, 0.004f, 0.0012f), 0.0005f), pilotMat).GetComponent<Renderer>();
+            sw.pilot.shadowCastingMode = ShadowCastingMode.Off;
             sw.roomName = roomName;
             sw.lights = lights;
             sw.bulbs = bulbs;
@@ -1079,6 +1111,9 @@ namespace JuegoDeMiedo.EditorTools
             var g = Group("Cocina");
             FurnishKitchen(g);
             DetailKitchen(g);
+            r.sinkTap = kitchenTap;
+            r.waterGlass = waterGlass;
+            r.shelfBowls = shelfBowls.ToArray();
             r.sinkHook = Hook("Canilla", new Vector3(3.4f, 1.0f, 0.35f), new Vector3(0.7f, 0.4f, 0.5f), "Servir un vaso de agua", g);
 
             r.sinkStand = Point("Frente_A_La_Bacha", new Vector3(3.4f, 0, 0.95f), 180, g);
@@ -1167,6 +1202,17 @@ namespace JuegoDeMiedo.EditorTools
             var tvl = PointLight("Luz_Tele", new Vector3(0.9f, 1.2f, 8.0f), new Color(0.55f, 0.7f, 1f), 2.5f, 6f, true, lv);
             tvl.enabled = false;
             r.tvLight = tvl;
+            var film = Print(lv, "Tele_1", new Vector3(0.1032f, 1.225f, 8.0f), new Vector3(0, 90, 0), 1.53f, 0.82f).GetComponent<Renderer>();
+            var filmMat = Mats.Make("Tele_Imagen", Color.black, 0.5f);
+            filmMat.EnableKeyword("_EMISSION"); filmMat.SetColor("_EmissionColor", Color.white);
+            filmMat.SetTexture("_EmissionMap", OwnTex("Tele_1"));
+            film.sharedMaterial = filmMat;
+            film.shadowCastingMode = ShadowCastingMode.Off;
+            film.name = "Tele_Imagen";
+            r.tv = lv.gameObject.AddComponent<TvScreen>();
+            r.tv.picture = film;
+            r.tv.glow = r.tvLight;
+            r.tv.frames = new[] { OwnTex("Tele_1"), OwnTex("Tele_2"), OwnTex("Tele_3"), OwnTex("Tele_4") };
             r.tvSpeaker = Point("Parlante_Tele", new Vector3(0.3f, 1.2f, 8.0f), 0, lv);
             Shape("Control_Remoto", lv, new Vector3(2.63f, sofaSeat + 0.008f, 8.29f), Formas.Rounded(new Vector3(0.048f, 0.018f, 0.17f), 0.006f), m.Black, new Vector3(0, 8, 0));
             r.tvHook = Hook("Apagar_Tele", new Vector3(0.3f, 1.2f, 8.0f), new Vector3(0.6f, 1.2f, 1.8f), "Apagar la tele", lv);
