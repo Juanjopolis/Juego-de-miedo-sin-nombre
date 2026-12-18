@@ -222,16 +222,26 @@ namespace JuegoDeMiedo
             bool done = since > 1.2f;
             if (kind == Kind.Toalla)
             {
-                // El borde de arriba va de la mano al espejo, primero un costado y después el otro
-                for (int y = 0; y < 3; y++)
+                // La sube con las dos manos, la apoya arriba del espejo y la deja caer: toda la tela acompaña,
+                // lo de abajo un poquito más tarde, y al final se suelta para que cuelgue sola
+                const float lift = 0.75f;
+                if (since > lift + 0.45f)
+                {
+                    a.Release();
+                    for (int y = 0; y < 3; y++) for (int x = 0; x < a.Cols; x++) a.Pin(x, y, toA[y * a.Cols + x]);
+                    thrown = false;
+                    return;
+                }
+                for (int y = 0; y < a.Rows; y++)
+                {
+                    float lag = y / (float)(a.Rows - 1) * 0.45f;
+                    float k = Mathf.SmoothStep(0f, 1f, (since - lag) / lift);
                     for (int x = 0; x < a.Cols; x++)
                     {
-                        float u = x / (float)(a.Cols - 1);
-                        float k = Mathf.SmoothStep(0f, 1f, (since - u * 0.28f) / 0.6f);
                         int i = y * a.Cols + x;
-                        a.Pin(x, y, Vector3.Lerp(fromA[i], toA[i], k) + (Vector3.up * 0.14f + mirrorTop.forward * 0.12f) * Mathf.Sin(k * Mathf.PI));
+                        a.Pin(x, y, Vector3.Lerp(fromA[i], toA[i], k) + (Vector3.up * 0.1f + mirrorTop.forward * 0.1f) * Mathf.Sin(k * Mathf.PI));
                     }
-                if (done) thrown = false;
+                }
                 return;
             }
             Fly(a, fromA, toA, 0f, y => y == ShirtFold);

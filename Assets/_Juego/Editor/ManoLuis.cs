@@ -102,6 +102,7 @@ namespace JuegoDeMiedo.EditorTools
                 r.shadowCastingMode = ShadowCastingMode.Off;
             }
             Part("Piel", skin, SkinMat());
+            root.Find("Piel").gameObject.AddComponent<PulgarMano>(); // el pulgar toca la pantalla
             Part("Manga", Sleeve(), sleeveMat);
         }
     }

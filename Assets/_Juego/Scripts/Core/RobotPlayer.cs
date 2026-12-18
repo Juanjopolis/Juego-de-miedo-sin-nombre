@@ -422,6 +422,18 @@ namespace JuegoDeMiedo
             yield return new WaitForSeconds(0.4f);
             R.catFlap.Push(-320f);
             yield return Burst("gatera", 7, 0.25f, new Vector3(0.1f, 0.25f, 1.15f));
+            // El pulgar en el celular
+            R.gordito.Show(false);
+            Inp.Press(Key.Tab);
+            yield return new WaitForSeconds(1.5f);
+            yield return Burst("pulgar_quieto", 1, 0.1f);
+            PulgarMano.Tap(Vector2.zero);
+            yield return new WaitForSeconds(0.13f);
+            yield return Burst("pulgar_toca", 1, 0.1f);
+            yield return new WaitForSeconds(0.4f);
+            PulgarMano.Tap(Vector2.up);
+            yield return new WaitForSeconds(0.13f);
+            yield return Burst("pulgar_sube", 1, 0.1f);
             Log("FIN");
             Application.Quit();
         }

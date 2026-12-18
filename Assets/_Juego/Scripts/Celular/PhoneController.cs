@@ -414,7 +414,16 @@ namespace JuegoDeMiedo
                     else { SetRaised(!IsRaised); navigatedAt = Time.time; }
                 }
                 if (Inp.Down(Key.F) && HasPhone) ToggleTorch();
-                if (IsRaised) HandleKeys();
+                if (IsRaised)
+                {
+                    // El pulgar acompaña cada tecla
+                    if (Inp.Down(Key.UpArrow)) PulgarMano.Tap(Vector2.up);
+                    else if (Inp.Down(Key.DownArrow)) PulgarMano.Tap(Vector2.down);
+                    else if (Inp.Down(Key.LeftArrow)) PulgarMano.Tap(Vector2.left);
+                    else if (Inp.Down(Key.RightArrow)) PulgarMano.Tap(Vector2.right);
+                    else if (Inp.Down(Key.Enter) || Inp.Down(Key.NumpadEnter) || Inp.Down(Key.Backspace) || Inp.Down(Key.Digit1) || Inp.Down(Key.Digit2) || Inp.Down(Key.Digit3) || Inp.Down(Key.F)) PulgarMano.Tap(Vector2.zero);
+                    HandleKeys();
+                }
             }
 
             blend = Mathf.MoveTowards(blend, IsRaised ? 1f : 0f, Time.deltaTime * moveSpeed * 0.5f);
@@ -509,6 +518,9 @@ namespace JuegoDeMiedo
             // El pulso: nadie tiene la mano quieta
             float s = Time.time;
             up += new Vector3(Mathf.Sin(s * 0.9f), Mathf.Sin(s * 1.3f + 1f), 0f) * 0.0009f;
+            // Con miedo le tiembla la mano
+            float fear = Sobresalto.Angustia;
+            up += new Vector3(Mathf.PerlinNoise(s * 11f, 3f) - 0.5f, Mathf.PerlinNoise(5f, s * 11f) - 0.5f, 0f) * (0.006f * fear);
             phone.localPosition = Vector3.Lerp(loweredPosition, up, t);
             phone.localRotation = Quaternion.Slerp(Quaternion.Euler(loweredEuler), rot, t);
         }
