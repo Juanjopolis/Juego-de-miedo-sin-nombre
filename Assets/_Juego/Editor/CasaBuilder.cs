@@ -1362,6 +1362,15 @@ namespace JuegoDeMiedo.EditorTools
 
         // ---------- Personajes (bloques grises) ----------
 
+        /// <summary>Pone el personaje armado (Assets/_Juego/Personajes) adentro de su grupo.</summary>
+        static void Rig(Transform grupo, string nombre)
+        {
+            var pf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Juego/Personajes/" + nombre + ".prefab");
+            if (pf == null) { Debug.LogWarning("[Batch] falta el personaje " + nombre); return; }
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(pf);
+            go.transform.SetParent(grupo, false);
+        }
+
         static void BuildCharacters(CasaRefs r)
         {
             var g = Group("Personajes");
@@ -1369,8 +1378,8 @@ namespace JuegoDeMiedo.EditorTools
             // Mariana
             var mar = Group("Mariana", g);
             var marBody = Cyl("Cuerpo", mar, new Vector3(0, 0.75f, 0), 0.42f, 1.4f, m.Dress, true);
-            Sphere("Cabeza", mar, new Vector3(0, 1.55f, 0), new Vector3(0.22f, 0.27f, 0.24f), m.Skin);
-            Block("Pelo", mar, new Vector3(-0.12f, 1.5f, -0.14f), new Vector3(0.12f, 1.72f, 0.06f), m.Hair, false);
+            marBody.GetComponent<Renderer>().enabled = false; // sólo el bulto que choca con Luis; lo que se ve es el modelo
+            Rig(mar, "Mariana");
             r.mariana = mar.gameObject.AddComponent<Npc>();
             r.mariana.displayName = "Mariana";
             r.mariana.voiceClip = "voz_mujer";
@@ -1378,11 +1387,7 @@ namespace JuegoDeMiedo.EditorTools
 
             // Gordito
             var cat = Group("Gordito", g);
-            Block("Cuerpo", cat, new Vector3(-0.14f, 0.08f, -0.25f), new Vector3(0.14f, 0.32f, 0.25f), m.Black, false);
-            Block("Panza", cat, new Vector3(-0.1f, 0.07f, -0.15f), new Vector3(0.1f, 0.2f, 0.15f), m.White, false);
-            Block("Cabeza", cat, new Vector3(-0.09f, 0.22f, 0.22f), new Vector3(0.09f, 0.38f, 0.38f), m.Black, false);
-            Block("Hocico", cat, new Vector3(-0.05f, 0.23f, 0.37f), new Vector3(0.05f, 0.29f, 0.4f), m.White, false);
-            Block("Cola", cat, new Vector3(-0.02f, 0.2f, -0.55f), new Vector3(0.02f, 0.24f, -0.25f), m.Black, false);
+            Rig(cat, "Gordito");
             r.gordito = cat.gameObject.AddComponent<Npc>();
             r.gordito.displayName = "Gordito";
             r.gordito.voiceClip = "";

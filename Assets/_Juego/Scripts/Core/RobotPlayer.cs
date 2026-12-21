@@ -98,7 +98,7 @@ namespace JuegoDeMiedo
                     }
                 else yield return new WaitForSeconds(6f);
                 var cam = Camera.main;
-                if (cam == null || R == null) continue;
+                if (cam == null || R == null || GameState.Current == null) continue;
                 foreach (var mirror in FindObjectsByType<MirrorView>()) mirror.RenderNow();
                 Snapshot(System.IO.Path.Combine(dir, $"{n++:000}_{GameState.Current.Checkpoint}.png"));
             }

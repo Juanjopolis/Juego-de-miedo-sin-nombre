@@ -694,6 +694,7 @@ namespace JuegoDeMiedo
             yield return m.GoTo(refs.sinkStand.position, 1.2f);
             m.Face(refs.sinkHook.transform.position);
             refs.sinkTap.Run(true);
+            m.SetPose(RigAnimador.Pose.Lavar);
             while (current == Checkpoint.Cena)
             {
                 yield return Wait(UnityEngine.Random.Range(2.2f, 3.2f));
@@ -1546,7 +1547,7 @@ namespace JuegoDeMiedo
             var cat = refs.gordito;
             cat.Show(true);
             cat.Place(UnderBed, 0f);
-            cat.transform.localScale = new Vector3(1f, 0.5f, 1f);
+            cat.SetPose(RigAnimador.Pose.Dormida);
             refs.underBed.lines = new[] { "Está hecho una bolita, temblando. No quiere salir.", "Gordito... Vení. ...Nada.", "Está mirando fijo algo. Atrás mío." };
         }
 

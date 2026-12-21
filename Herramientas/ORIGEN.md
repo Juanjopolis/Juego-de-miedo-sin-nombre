@@ -23,3 +23,7 @@ Los nombres de usuario y los textos de esos videos en el juego son inventados.
 
 ## La mano (`Assets/_Juego/Modelos/Mano`)
 Cuerpo base de MakeHuman (https://github.com/makehumancommunity/makehuman), CC0. `Herramientas/mano/mano.py` recorta la mano, la hace agarrar el celular y pinta la piel.
+
+## Personajes
+- **Mariana:** cuerpo, ropa, pelo, cejas, pestañas y ojos de MakeHuman (https://github.com/makehumancommunity/makehuman y sus asset packs, CC0). `Herramientas/personajes/mariana.py`.
+- **Gordito:** gato "Tuxedo Cat" de Mint (https://mint.gg/free-3d-models/tuxedo-cat, CC0), pasado a .obj con `glb2obj.py` y engordado con `gordo.py`.

@@ -52,6 +52,15 @@ namespace JuegoDeMiedo
         /// <summary>¿Llegó? (si en el medio la historia la puso en otro lado, no).</summary>
         public bool ArrivedAt(Vector3 p) => !lying && Near(p);
 
+        RigAnimador rig;
+        /// <summary>Qué hace con el cuerpo cuando no camina (lavar, hablar, sentarse...).</summary>
+        public void SetPose(RigAnimador.Pose p)
+        {
+            if (rig == null) rig = GetComponentInChildren<RigAnimador>(true);
+            if (rig != null) rig.pose = p;
+        }
+        RigAnimador.Pose Pose { get { if (rig == null) rig = GetComponentInChildren<RigAnimador>(true); return rig != null ? rig.pose : RigAnimador.Pose.Quieta; } }
+
         public void Show(bool visible)
         {
             if (!visible) StopWalking();
@@ -230,7 +239,17 @@ namespace JuegoDeMiedo
             float d = Subtitles.Say(displayName, line, duration);
             bool silence = line.Trim('.', ' ').Length == 0;
             if (!string.IsNullOrEmpty(voiceClip) && gameObject.activeInHierarchy && !silence) StartCoroutine(Voice(d - own, own));
+            if (gameObject.activeInHierarchy && !silence) StartCoroutine(Gesticula(d - own, own));
             return d;
+        }
+
+        IEnumerator Gesticula(float delay, float seconds)
+        {
+            if (delay > 0.02f) yield return new WaitForSeconds(delay);
+            if (Pose != RigAnimador.Pose.Quieta || walking) yield break; // lavando o caminando no se pone a gesticular
+            SetPose(RigAnimador.Pose.Hablar);
+            yield return new WaitForSeconds(seconds);
+            if (Pose == RigAnimador.Pose.Hablar) SetPose(RigAnimador.Pose.Quieta);
         }
 
         IEnumerator Voice(float delay, float seconds)
